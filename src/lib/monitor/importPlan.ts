@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   computeCrack, computePositionDeltas, computeSettlement, computeTilt, computeWater,
   findInclExtremes, type DerivedRow, type PositionObservation, type TiltObservation,
@@ -40,7 +40,11 @@ export function buildImportPlan(parsed: WorkbookParseResult, ctx: ImportContext)
   const allIssues: ImportIssue[] = [];
   let rowsTotal = 0, rowsOk = 0, rowsError = 0;
 
-  const batchId = randomUUID();
+  // Stable per workbook+project so re-importing the same file keeps the same FK id.
+const batchId = (() => {
+  const h = createHash("sha1").update(`${ctx.projectId}:${ctx.sha256}`).digest("hex").slice(0, 32);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+})();
   statements.push(stmt(
     `insert into monitor.import_batch
       (id, project_id, filename, content_type, size_bytes, sha256, content, sheets, rows_total, rows_ok, rows_error, errors, status, created_by)
@@ -91,11 +95,11 @@ export function buildImportPlan(parsed: WorkbookParseResult, ctx: ImportContext)
       statements.push(stmt(
         `insert into monitor.threshold_set
           (id,project_id,type_code,quantity,unit,basis,comparison,level1,level2,level3,valid_from,condition,source,note,created_by)
-         select $1,$2,$3,$4,'mm','baseline','abs',$5,$6,$7,$8,'{}'::jsonb,$9,null,$10
+         select $1,$2,$3,$4,$5,'baseline','abs',$6,$7,$8,$9,'{}'::jsonb,$10,null,$11
          where not exists (
            select 1 from monitor.threshold_set s
-           where s.project_id=$2 and s.type_code=$3 and s.quantity=$4 and s.source=$9)`,
-        randomUUID(), ctx.projectId, typeCode, t.quantity, t.level1 ?? null, t.level2 ?? null,
+           where s.project_id=$2 and s.type_code=$3 and s.quantity=$4 and s.source=$10)`,
+        randomUUID(), ctx.projectId, typeCode, t.quantity, t.unit, t.level1 ?? null, t.level2 ?? null,
         t.level3 ?? null, "1970-01-01T00:00:00Z", t.source, ctx.actor,
       ));
     }
@@ -156,10 +160,20 @@ function expand(sql: string, base: unknown[], ...subqueries: Array<{ text: strin
 }
 
 function expandInstrument(sql: string, base: unknown[], projectId: string, code: string): SqlStatement {
+  let text = sql;
   const values = [...base];
+  // site_note also uses $P directly; bind it only when present.
+  if (text.includes("$P")) {
+    const n = values.length + 1;
+    text = text.replace("$P", `$${n}`);
+    values.push(projectId);
+  }
+  // $I is a scalar subquery, not a bare value — the row is found by natural key.
   const p = values.length + 1;
   const c = values.length + 2;
-  return { text: sql.replace("$P", `$${p}`).replace("$I", `$${c}`), values: [...values, projectId, code] };
+  text = text.replace("$I", `(select id from monitor.instrument where project_id=$${p} and code=$${c})`);
+  values.push(projectId, code);
+  return { text, values };
 }
 
 function appendReadings(out: SqlStatement[], profile: ParsedProfile, ctx: ImportContext, batchId: string): void {

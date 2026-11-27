@@ -35,6 +35,17 @@ describe("T6: 3-level thresholds (SYNTHETIC)", () => {
     expect(evaluateAlerts(derived(25), [t], ctx)).toEqual([]);
   });
 
+  it("treats an empty condition object as unconditional", () => {
+    expect(evaluateAlerts(derived(25), [threshold({ condition: {} })], ctx)[0].level).toBe(2);
+  });
+
+  it("matches threshold names that omit the derived unit suffix", () => {
+    const t = threshold({ quantity: "vector_xy" });
+    expect(evaluateAlerts(derived(25, "vector_xy_mm"), [t], ctx)[0].level).toBe(2);
+    const inc = threshold({ id: "inc", quantity: "max_disp_abs" });
+    expect(evaluateAlerts(derived(120, "max_disp_a_mm"), [inc], ctx)[0].level).toBe(3);
+  });
+
   it("leaves items without a configured threshold silent", () => {
     expect(evaluateAlerts(derived(999, "water_level_m"), [threshold()], ctx)).toEqual([]);
   });

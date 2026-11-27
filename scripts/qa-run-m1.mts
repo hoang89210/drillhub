@@ -59,6 +59,11 @@ async function load(mod: string) {
     [t], { projectId: "p" },
   );
   assert("U-09 no invented threshold", silent.length === 0);
+  const aliased = evaluateAlerts(
+    [{ instrumentId: "P", cycleId: "c", quantity: "vector_xy_mm", value: 25, unit: "mm" }],
+    [{ ...t, quantity: "vector_xy" }], { projectId: "p" },
+  );
+  assert("U-09 threshold quantity alias", aliased[0]?.level === 2, String(aliased[0]?.level));
 }
 
 // --- Unit: schema file ---

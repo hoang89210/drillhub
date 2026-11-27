@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:qa-m1": "tsx scripts/qa-run-m1.mts"
+    "test:qa-m1": "tsx scripts/qa-run-m1.mts",
+    "test:e2e-local": "node scripts/qa-e2e-local.mjs"
   },
   "dependencies": {
     "@rolldown/binding-win32-x64-msvc": "^1.3.4",

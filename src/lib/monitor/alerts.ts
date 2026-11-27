@@ -75,18 +75,22 @@ export async function evaluateProjectAlerts(projectId: string, actor: string): P
     let dryRun = 0;
     for (const a of alerts) {
       const alertId = randomUUID();
-      await client.query(
+      // "DO UPDATE" (no-op) guarantees RETURNING gives a real id even for repeat imports.
+      const saved = await client.query<{ id: string }>(
         `insert into monitor.alert_event
           (id,project_id,instrument_id,cycle_id,threshold_set_id,level,quantity,value,threshold_value,unit,message,dedupe_key,status,action,opened_at,created_by)
          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'open',$13,now(),$14)
-         on conflict (project_id,dedupe_key) where status <> 'resolved' do nothing`,
+         on conflict (project_id,dedupe_key) where status <> 'resolved'
+         do update set status = monitor.alert_event.status
+         returning id`,
         [alertId, projectId, a.instrumentId, a.cycleId, a.thresholdId, a.level, a.quantity,
           a.value, a.thresholdValue, a.unit, a.message, a.dedupeKey, a.action, actor],
       );
+      const savedId = saved.rows[0]?.id ?? alertId;
       await client.query(
         `insert into monitor.notification_log (alert_id,channel,recipient,status,detail,sent_at,created_at)
          values ($1,'email','dry-run@local','dry_run',$2,null,now())`,
-        [alertId, JSON.stringify({ level: a.level, quantity: a.quantity, action: a.action })],
+        [savedId, JSON.stringify({ level: a.level, quantity: a.quantity, action: a.action })],
       );
       dryRun += 1;
     }
