@@ -88,6 +88,8 @@ export class PostgresRepository implements DrillRepository {
   readonly kind = "postgres" as const;
   private readonly s: string;
   private projectId: string | null = null;
+  /** Set when 0004's auth tables are missing (shared DB not migrated yet) — see auth(). */
+  missing0004 = false;
 
   constructor(
     private readonly pool: Pool,
@@ -593,23 +595,55 @@ export class PostgresRepository implements DrillRepository {
     return r.rows.length > 0;
   }
 
+  /**
+   * 0004 tables (login_attempt, revoked_session) may not exist yet on a DB that only has 0001–0003.
+   * Then the login limiter / logout revocation are DISABLED (logged + reported by /api/health/db as
+   * migration0004=false) instead of breaking login with a 500. Any other error still throws.
+   */
+  private async auth<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
+    try {
+      return await fn();
+    } catch (e) {
+      if ((e as { code?: string })?.code !== "42P01") throw e;
+      if (!this.missing0004) console.warn("[db] migration 0004 not applied: login limiter + logout revocation disabled");
+      this.missing0004 = true;
+      return fallback;
+    }
+  }
+
   async recordLoginFailure(keyHash: string, at: string): Promise<void> {
+    return this.auth(() => this.recordLoginFailureRaw(keyHash, at), undefined);
+  }
+
+  async countLoginFailures(keyHash: string, sinceIso: string): Promise<number> {
+    return this.auth(() => this.countLoginFailuresRaw(keyHash, sinceIso), 0);
+  }
+
+  async revokeSession(jti: string, expiresAt: string): Promise<void> {
+    return this.auth(() => this.revokeSessionRaw(jti, expiresAt), undefined);
+  }
+
+  async isSessionRevoked(jti: string): Promise<boolean> {
+    return this.auth(() => this.isSessionRevokedRaw(jti), false);
+  }
+
+  private async recordLoginFailureRaw(keyHash: string, at: string): Promise<void> {
     await this.pool.query(`insert into ${this.t("login_attempt")} (key_hash, created_at) values ($1, $2)`, [keyHash, at]);
     // opportunistic cleanup (1 % of calls)
     if (Math.random() < 0.01) await this.pool.query(`delete from ${this.t("login_attempt")} where created_at < now() - interval '1 day'`);
   }
 
-  async countLoginFailures(keyHash: string, sinceIso: string): Promise<number> {
+  private async countLoginFailuresRaw(keyHash: string, sinceIso: string): Promise<number> {
     const r = await this.pool.query(`select count(*)::int as n from ${this.t("login_attempt")} where key_hash = $1 and created_at >= $2`, [keyHash, sinceIso]);
     return r.rows[0].n;
   }
 
-  async revokeSession(jti: string, expiresAt: string): Promise<void> {
+  private async revokeSessionRaw(jti: string, expiresAt: string): Promise<void> {
     await this.pool.query(`insert into ${this.t("revoked_session")} (jti, expires_at) values ($1, $2) on conflict (jti) do nothing`, [jti, expiresAt]);
     if (Math.random() < 0.05) await this.pool.query(`delete from ${this.t("revoked_session")} where expires_at < now()`);
   }
 
-  async isSessionRevoked(jti: string): Promise<boolean> {
+  private async isSessionRevokedRaw(jti: string): Promise<boolean> {
     const r = await this.pool.query(`select 1 from ${this.t("revoked_session")} where jti = $1`, [jti]);
     return r.rows.length > 0;
   }
