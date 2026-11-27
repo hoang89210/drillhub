@@ -49,9 +49,12 @@ export interface ParsedThreshold {
 export interface ParsedInstrument {
   code: string;
   groupCode?: string;
+  locationDesc?: string;
   xM?: number;
   yM?: number;
   zM?: number;
+  pipeTopElevationM?: number;
+  siteDatumOffsetM?: number;
   crs: string;
   sourceRef: string;
 }
@@ -109,7 +112,7 @@ const NOTE_KIND: Array<[RegExp, MeasureStatus]> = [
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-function cellText(cell: ExcelJS.Cell): string {
+export function cellText(cell: ExcelJS.Cell): string {
   const v = cell.value;
   if (typeof v === "string") return v.trim();
   if (v instanceof Date) return v.toISOString();
@@ -118,7 +121,7 @@ function cellText(cell: ExcelJS.Cell): string {
 }
 
 /** Formula cells expose their cached value in `result` (exceljs). */
-function cellNumber(cell: ExcelJS.Cell): number | undefined {
+export function cellNumber(cell: ExcelJS.Cell): number | undefined {
   const v = cell.value;
   let n: unknown;
   if (v && typeof v === "object" && "result" in v) n = (v as { result: unknown }).result;
@@ -132,7 +135,7 @@ function cellNumber(cell: ExcelJS.Cell): number | undefined {
   return undefined;
 }
 
-function isoDate(day: number, month: number, year: number): string | undefined {
+export function isoDate(day: number, month: number, year: number): string | undefined {
   const d = new Date(Date.UTC(year, month - 1, day));
   if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return undefined;
   return `${year}-${pad(month)}-${pad(day)}`;
