@@ -134,7 +134,7 @@ export function evaluateRule(snap: DataSnapshot, rule: AlertRule, { asOf, now }:
       const n = num(rule, "hours", 2);
       const out: Draft[] = [];
       for (const rig of snap.rigs) {
-        if (rig.status === "maintenance" || rig.status === "offline") continue; // planned / handled by other rules
+        if (rig.status === "maintenance") continue; // planned. DECISIONS 12:27: down/offline COUNT as stopped
         const fromIot = iotStopMinutes(snap.iot, rig.code, now);
         const todays = snap.sessions.filter((s) => s.rigCode === rig.code && s.date === asOf);
         const fromSessions = Math.max(0, ...todays.map((s) => s.downHours * 60));

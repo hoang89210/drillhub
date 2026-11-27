@@ -1,13 +1,19 @@
 -- DrillHub 0003: align schema `drill` with /workspace/shared/drillhub/DECISIONS.md
--- (items 1–9 + "Bổ sung 11:55") and QA TEST_PLAN_QA.md §11b (C1–C14).
+-- (items 1–9 + "Bổ sung 11:55") and QA TEST_PLAN_QA.md §11b items C1–C14 (14 items; the file has
+-- 16 headed sections because C6 and C13 each appear twice, plus R8 = new rule kind low_rqd).
 -- ADDITIVE + IDEMPOTENT: safe to re-run. Does not rewrite 0001/0002, does not touch public.*,
 -- amc_* tables or the amc_app role. Run as postgres (owner of schema drill), after 0001 + 0002.
+-- One transaction: any failure (e.g. the duplicate pre-check below) leaves the schema unchanged.
+-- Rev. 12:35 (QA PR2 bug 2): role CHECK is dropped BEFORE engineer -> manager, and duplicate rows
+-- are reported with a clear error before the upsert unique indexes are created.
+-- NOTE: the shared Supabase DB already has the first version applied; further changes go in 0004.
 
-set search_path = drill, extensions;
+begin;
+set local search_path = drill, extensions;
 
 -- C1  app_user.role = admin | manager | viewer  (engineer -> manager)
+alter table drill.app_user drop constraint if exists app_user_role_check;   -- old CHECK has no 'manager'
 update drill.app_user set role = 'manager' where role = 'engineer';
-alter table drill.app_user drop constraint if exists app_user_role_check;
 alter table drill.app_user add constraint app_user_role_check check (role in ('admin','manager','viewer'));
 
 -- C8  project.is_demo (simulated data gets is_demo=true + banner)
@@ -63,6 +69,18 @@ do $$ begin
       check ((core_recovery_pct is null or core_recovery_pct between 0 and 100) and (rqd_pct is null or rqd_pct between 0 and 100));
   end if;
 end $$;
+-- Pre-check: the upsert unique indexes below would fail on existing duplicates -> explicit error.
+do $$
+declare n_sess int; n_soil int; n_core int;
+begin
+  select count(*) into n_sess from (select 1 from drill.drill_session group by project_id, work_date, ca, rig_id, borehole_id having count(*) > 1) d;
+  select count(*) into n_soil from (select 1 from drill.soil_layer group by borehole_id, depth_from_m having count(*) > 1) d;
+  select count(*) into n_core from (select 1 from drill.core_recovery group by borehole_id, depth_from_m having count(*) > 1) d;
+  if n_sess + n_soil + n_core > 0 then
+    raise exception '0003: duplicate keys exist (drill_session=% groups, soil_layer=% groups, core_recovery=% groups). Dedupe first (keep newest per key, see docs/ENV.md "0003 duplicates"), then re-run.', n_sess, n_soil, n_core;
+  end if;
+end $$;
+
 -- C3  UPSERT key session = (project, ngay, ca, ma_may, ma_ho)
 create unique index if not exists drill_session_upsert_uidx
   on drill.drill_session (project_id, work_date, ca, rig_id, borehole_id) nulls not distinct;
@@ -137,3 +155,5 @@ alter table drill.spt enable row level security;
 alter table drill.spt force row level security;
 drop policy if exists drill_app_all on drill.spt;
 create policy drill_app_all on drill.spt for all to drill_app using (true) with check (true);
+
+commit;

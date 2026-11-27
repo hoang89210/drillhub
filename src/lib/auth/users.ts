@@ -15,9 +15,9 @@ export interface AppUser {
  * (same shape) overrides the list without a deploy. Real users move to drill.app_user.
  */
 const BUILT_IN: AppUser[] = [
-  { email: "admin@demo", role: "admin", displayName: "Demo admin", passwordHash: "scrypt$16384$8$1$AGJT0Ntu4Ea+Iw3W5154xQ==$hCMakk2hwkYzpywdGdGEYdKTsJ/RiIcXpJPOV/hd0do=" },
-  { email: "manager@demo", role: "manager", displayName: "Demo manager", passwordHash: "scrypt$16384$8$1$XUoQZnVcTKgi8WQtqDpP3A==$QhFK4h7i235mGhVOiFlxJ39FWbWwT4FwPVxYpkFjT4Q=" },
-  { email: "viewer@demo", role: "viewer", displayName: "Demo viewer", passwordHash: "scrypt$16384$8$1$9rbigq+wAs5MJi0AMMyUFA==$goEZwUYexkIPK6bxqoRy9/p8rMhZ1y57db4t5Xejg+0=" },
+  { email: "admin@demo", role: "admin", displayName: "Demo admin", passwordHash: "scrypt$16384$8$1$Bncnnc/T4Mw6fT7xso6GHw==$tCQhwB5tKicgjlp7QGOHOxbSMzBwDxbrLCBYuX1g8RQ=" },
+  { email: "manager@demo", role: "manager", displayName: "Demo manager", passwordHash: "scrypt$16384$8$1$OfKi6QY8iKlEVuwEi5GvcQ==$XwG5dW2WVOxy22e9H5Gs7ChOSkKrcIe7zowZHX8Lcnw=" },
+  { email: "viewer@demo", role: "viewer", displayName: "Demo viewer", passwordHash: "scrypt$16384$8$1$7p2IKj/mIWPo2u3xrbk6EA==$LMaj71y9jpcpf4T3fRle4fb85dYEYnEcaFojC6rngls=" },
 ];
 
 function users(): AppUser[] {

@@ -1,5 +1,6 @@
 import type { DataSnapshot, IotReading } from "@/lib/domain/types";
 import { round } from "@/lib/util/random";
+import { DEMO_RIG_CODES } from "./seed";
 
 /** Rigs that intentionally stay silent in the demo so the "mất dữ liệu IoT" alert is visible. */
 export const DEMO_SILENT_RIGS = new Set(["KD-04"]);
@@ -12,7 +13,9 @@ export const DEMO_SILENT_RIGS = new Set(["KD-04"]);
 export function simulateIotTick(snap: DataSnapshot, now: Date, maxPerRig = 36): IotReading[] {
   const out: IotReading[] = [];
   for (const rig of snap.rigs) {
-    if (rig.status !== "drilling" || DEMO_SILENT_RIGS.has(rig.code)) continue;
+    // Only the seeded SIMULATED rigs tick; imported/real rigs must never get fake readings
+    // (otherwise iot_silence never fires and geofence uses fake positions — QA PR2 bug 3).
+    if (!DEMO_RIG_CODES.has(rig.code) || rig.status !== "drilling" || DEMO_SILENT_RIGS.has(rig.code)) continue;
     let last: IotReading | undefined;
     for (const r of snap.iot) if (r.rigCode === rig.code && (!last || r.ts > last.ts)) last = r;
     if (!last) continue;

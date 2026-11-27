@@ -8,6 +8,8 @@ export interface Session {
   sub: string; // email
   role: Role;
   exp: number; // unix seconds
+  /** Random session id — logout stores it in drill.revoked_session (server-side invalidation). */
+  jti: string;
 }
 
 /** SESSION_SECRET is required in production; local dev falls back to a fixed dev-only secret. */
@@ -37,6 +39,7 @@ export function verifySession(token: string | undefined, secret: string | null, 
   try {
     const s = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as Session;
     if (typeof s.exp !== "number" || s.exp < nowS || typeof s.sub !== "string") return null;
+    if (typeof s.jti !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(s.jti)) return null; // pre-jti cookies => re-login
     if (!["admin", "manager", "viewer"].includes(s.role)) return null;
     return s;
   } catch {

@@ -150,18 +150,42 @@ export class MemoryRepository implements DrillRepository {
     return n;
   }
 
-  async autoResolve(ruleIds: string[], stillActive: Set<string>, at: string): Promise<number> {
+  async autoResolve(ruleIds: string[], stillActive: Set<string>, at: string, by = "auto"): Promise<number> {
     const rules = new Set(ruleIds);
     let n = 0;
     for (const e of this.events) {
       if (e.status !== "resolved" && rules.has(e.ruleId) && !stillActive.has(e.dedupeKey)) {
         e.status = "resolved";
         e.resolvedAt = at;
-        e.resolvedBy = "auto";
+        e.resolvedBy = by;
         n++;
       }
     }
     return n;
+  }
+
+  private loginFailures: { key: string; at: string }[] = [];
+  private revoked = new Map<string, string>();
+
+  async wasReportSent(date: string): Promise<boolean> {
+    return this.reports.some((r) => r.date === date && !r.isTest && r.status === "sent");
+  }
+
+  async recordLoginFailure(keyHash: string, at: string): Promise<void> {
+    this.loginFailures.push({ key: keyHash, at });
+    if (this.loginFailures.length > 5000) this.loginFailures.splice(0, 1000);
+  }
+
+  async countLoginFailures(keyHash: string, sinceIso: string): Promise<number> {
+    return this.loginFailures.filter((f) => f.key === keyHash && f.at >= sinceIso).length;
+  }
+
+  async revokeSession(jti: string, expiresAt: string): Promise<void> {
+    this.revoked.set(jti, expiresAt);
+  }
+
+  async isSessionRevoked(jti: string): Promise<boolean> {
+    return this.revoked.has(jti);
   }
 
   async addDailyReport(rec: DailyReportRecord): Promise<void> {

@@ -38,15 +38,18 @@ describe("output escaping", () => {
 
 describe("auth", () => {
   it("session sign/verify + tamper", () => {
-    const t = signSession({ sub: "a@demo", role: "manager", exp: Math.floor(Date.now() / 1000) + 60 }, "s".repeat(32));
+    const t = signSession({ sub: "a@demo", role: "manager", exp: Math.floor(Date.now() / 1000) + 60, jti: "jti-test-0123456789" }, "s".repeat(32));
     expect(verifySession(t, "s".repeat(32))?.role).toBe("manager");
     expect(verifySession(t, "x".repeat(32))).toBeNull();
     // Tamper a signature char in the middle (the last base64url char can carry only padding bits).
     const i = t.lastIndexOf(".") + 5;
     const tampered = t.slice(0, i) + (t[i] === "A" ? "B" : "A") + t.slice(i + 1);
     expect(verifySession(tampered, "s".repeat(32))).toBeNull();
-    const expired = signSession({ sub: "a", role: "admin", exp: 1 }, "s".repeat(32));
+    const expired = signSession({ sub: "a", role: "admin", exp: 1, jti: "jti-test-0123456789" }, "s".repeat(32));
     expect(verifySession(expired, "s".repeat(32))).toBeNull();
+    // Pre-jti cookies (cannot be revoked server-side) are rejected => re-login.
+    const noJti = signSession({ sub: "a", role: "admin", exp: Math.floor(Date.now() / 1000) + 60 } as never, "s".repeat(32));
+    expect(verifySession(noJti, "s".repeat(32))).toBeNull();
   });
   it("authenticate never returns a password hash; wrong password => null", () => {
     expect(authenticate("admin@demo", "wrong-password")).toBeNull();
@@ -85,6 +88,11 @@ describe("email config (DECISIONS #9)", () => {
   it("real send only with key + EMAIL_DRY_RUN=false + provider resend", () => {
     set({ RESEND_API_KEY: "re_test", EMAIL_DRY_RUN: "false", EMAIL_PROVIDER: "resend" });
     expect(emailConfig().mode).toBe("resend");
+    // QA PR2 #7: provider must be explicit — unset / unknown => dry-run even with key + DRY_RUN=false
+    set({ RESEND_API_KEY: "re_test", EMAIL_DRY_RUN: "false", EMAIL_PROVIDER: undefined });
+    expect(emailConfig().mode).toBe("dryrun");
+    set({ RESEND_API_KEY: "re_test", EMAIL_DRY_RUN: "false", EMAIL_PROVIDER: "smtp" });
+    expect(emailConfig().mode).toBe("dryrun");
     process.env = env;
   });
 });

@@ -24,11 +24,12 @@ export function emailConfig() {
     .split(/[,;\s]+/)
     .map((s) => s.trim())
     .filter((s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s));
-  // DECISIONS #9: real sends only after the owner approves -> dry-run unless EMAIL_DRY_RUN is
-  // explicitly false AND a Resend key exists AND EMAIL_PROVIDER isn't "dryrun".
+  // DECISIONS #9: real sends only after the owner approves -> dry-run unless EMAIL_PROVIDER is
+  // explicitly "resend" AND EMAIL_DRY_RUN is explicitly false AND a Resend key exists (QA PR2 #7:
+  // matches docs/ENV.md; unset/unknown provider => dry-run).
   const dryRunFlag = !["0", "false", "no", "off"].includes((process.env.EMAIL_DRY_RUN ?? "true").trim().toLowerCase());
   return {
-    mode: (dryRunFlag || provider === "dryrun" || provider === "smtp" || !hasKey ? "dryrun" : "resend") as "dryrun" | "resend",
+    mode: (provider === "resend" && !dryRunFlag && hasKey ? "resend" : "dryrun") as "dryrun" | "resend",
     dryRunFlag,
     from: process.env.EMAIL_FROM || DEFAULT_FROM,
     recipients: recipients.length ? recipients : DEFAULT_RECIPIENTS,
