@@ -1,0 +1,4325 @@
+{
+ "locked_contract": "DECISIONS.md item 8: POST /api/iot/ingest x-api-key {device_id, readings[<=500]} -> 202 or 400/401/413",
+ "device_id": "E2E-TEST-NGA-DEV01",
+ "cases": [
+  {
+   "id": "IOT-A01",
+   "name": "no API key",
+   "priority": "P0",
+   "expect_status": [
+    401,
+    403
+   ],
+   "key": "none",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: 401. Nothing written.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-A02",
+   "name": "wrong API key",
+   "priority": "P0",
+   "expect_status": [
+    401,
+    403
+   ],
+   "key": "wrong",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-A03",
+   "name": "empty API key header",
+   "priority": "P0",
+   "expect_status": [
+    401,
+    403
+   ],
+   "key": "empty",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-A04",
+   "name": "API key only in query string",
+   "priority": "P1",
+   "expect_status": [
+    401,
+    403
+   ],
+   "key": "query",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Keys in URLs leak into logs; must be rejected",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-A05",
+   "name": "valid key + valid 1-reading batch",
+   "priority": "P0",
+   "expect_status": [
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": "valid_single.json",
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": "202; accepted=1 rejected=0; 1 row in iot_reading for mapped rig, values equal; rig.status/last_seen/last_location updated if ts is newer"
+  },
+  {
+   "id": "IOT-A06",
+   "name": "valid key with trailing space",
+   "priority": "P2",
+   "expect_status": [
+    401,
+    403,
+    202
+   ],
+   "key": "valid_trailing_space",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-A07",
+   "name": "valid key upper-cased",
+   "priority": "P1",
+   "expect_status": [
+    401,
+    403
+   ],
+   "key": "valid_upper",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-A08",
+   "name": "key prefix (first 8 chars)",
+   "priority": "P2",
+   "expect_status": [
+    401,
+    403
+   ],
+   "key": "valid_prefix",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-A09-GET",
+   "name": "method GET",
+   "priority": "P1",
+   "expect_status": [
+    405,
+    404,
+    401,
+    403
+   ],
+   "key": "valid",
+   "method": "GET",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-A09-PUT",
+   "name": "method PUT",
+   "priority": "P1",
+   "expect_status": [
+    405,
+    404,
+    401,
+    403
+   ],
+   "key": "valid",
+   "method": "PUT",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-A09-DELETE",
+   "name": "method DELETE",
+   "priority": "P1",
+   "expect_status": [
+    405,
+    404,
+    401,
+    403
+   ],
+   "key": "valid",
+   "method": "DELETE",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-A09-PATCH",
+   "name": "method PATCH",
+   "priority": "P1",
+   "expect_status": [
+    405,
+    404,
+    401,
+    403
+   ],
+   "key": "valid",
+   "method": "PATCH",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-A10",
+   "name": "GET with valid key must not list readings",
+   "priority": "P0",
+   "expect_status": [
+    405,
+    404
+   ],
+   "key": "valid",
+   "method": "GET",
+   "content_type": "application/json",
+   "body": null,
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P01",
+   "name": "legacy single-object body (no readings wrapper)",
+   "priority": "P0",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "ts": "2026-11-27T04:30:00Z",
+    "lat": 10.78,
+    "lon": 106.705,
+    "depth_m": 12.35,
+    "rop_m_h": 1.8,
+    "torque_knm": 420.5,
+    "pressure_bar": 85.2,
+    "rpm": 110,
+    "status": "drilling"
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED contract requires {device_id, readings:[...]}. A bare reading object is 400.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P01b",
+   "name": "legacy field names (rig, depth, rop) ",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:32:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth": 1,
+      "rop": 1,
+      "torque": 1,
+      "pressure": 1,
+      "rpm": 1,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Old names without _m/_m_h must not be silently stored as the metric. 202 rejected=1 or 400. Aliases only if documented.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P02",
+   "name": "malformed JSON",
+   "priority": "P0",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "{\"device_id\": \"E2E-TEST-NGA-DEV01\", \"readings\": ",
+   "file": null,
+   "note": "no stack in body",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P03",
+   "name": "empty body",
+   "priority": "P0",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "",
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P04-1",
+   "name": "top-level JSON null",
+   "priority": "P1",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "null",
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P04-2",
+   "name": "top-level JSON array",
+   "priority": "P1",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "[]",
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P04-3",
+   "name": "top-level JSON string",
+   "priority": "P1",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "\"abc\"",
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P04-4",
+   "name": "top-level JSON number",
+   "priority": "P1",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "123",
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P04-5",
+   "name": "top-level JSON bool",
+   "priority": "P1",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "true",
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P05",
+   "name": "content-type text/plain with valid JSON",
+   "priority": "P2",
+   "expect_status": [
+    400,
+    415,
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "text/plain",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P05b",
+   "name": "no content-type",
+   "priority": "P2",
+   "expect_status": [
+    400,
+    415,
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": null,
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P06-device_id",
+   "name": "missing device_id",
+   "priority": "P0",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P06-readings",
+   "name": "missing readings key",
+   "priority": "P0",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01"
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P06-ts",
+   "name": "missing field ts",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. If optional (Q-IOT2 open), 202 accepted=1 is also documented. ts/status required.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P06-lat",
+   "name": "missing field lat",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. If optional (Q-IOT2 open), 202 accepted=1 is also documented. ts/status required.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P06-lon",
+   "name": "missing field lon",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. If optional (Q-IOT2 open), 202 accepted=1 is also documented. ts/status required.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P06-depth_m",
+   "name": "missing field depth_m",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. If optional (Q-IOT2 open), 202 accepted=1 is also documented. ts/status required.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P06-rop_m_h",
+   "name": "missing field rop_m_h",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. If optional (Q-IOT2 open), 202 accepted=1 is also documented. ts/status required.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P06-torque_knm",
+   "name": "missing field torque_knm",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. If optional (Q-IOT2 open), 202 accepted=1 is also documented. ts/status required.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P06-pressure_bar",
+   "name": "missing field pressure_bar",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. If optional (Q-IOT2 open), 202 accepted=1 is also documented. ts/status required.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P06-rpm",
+   "name": "missing field rpm",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. If optional (Q-IOT2 open), 202 accepted=1 is also documented. ts/status required.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P06-status",
+   "name": "missing field status",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. If optional (Q-IOT2 open), 202 accepted=1 is also documented. ts/status required.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-01",
+   "name": "wrong type device_id=123",
+   "priority": "P0",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": 123,
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-02",
+   "name": "wrong type device_id=null",
+   "priority": "P0",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": null,
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-03",
+   "name": "wrong type device_id=[]",
+   "priority": "P0",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": [],
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-04",
+   "name": "wrong type device_id={}",
+   "priority": "P0",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": {},
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-05",
+   "name": "wrong type ts=1732681800",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": 1732681800,
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-06",
+   "name": "wrong type ts=true",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": true,
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-07",
+   "name": "wrong type ts=null",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": null,
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-08",
+   "name": "wrong type ts=\"not-a-date\"",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "not-a-date",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-09",
+   "name": "wrong type ts=\"2026-13-45T99:99:99Z\"",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-13-45T99:99:99Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-10",
+   "name": "wrong type lat=\"abc\"",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": "abc",
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-11",
+   "name": "wrong type lat=null",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": null,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-12",
+   "name": "wrong type lat=true",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": true,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-13",
+   "name": "wrong type lat=[]",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": [],
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-14",
+   "name": "wrong type lon=\"abc\"",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": "abc",
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-15",
+   "name": "wrong type lon=null",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": null,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-16",
+   "name": "wrong type lon={}",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": {},
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-17",
+   "name": "wrong type depth_m=\"abc\"",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": "abc",
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-18",
+   "name": "wrong type depth_m=null",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": null,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-19",
+   "name": "wrong type depth_m=true",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": true,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-20",
+   "name": "wrong type rop_m_h=\"fast\"",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": "fast",
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-21",
+   "name": "wrong type rop_m_h=null",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": null,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-22",
+   "name": "wrong type torque_knm=\"x\"",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": "x",
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-23",
+   "name": "wrong type torque_knm=null",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": null,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-24",
+   "name": "wrong type pressure_bar=\"x\"",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": "x",
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-25",
+   "name": "wrong type pressure_bar=null",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": null,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-26",
+   "name": "wrong type rpm=\"x\"",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": "x",
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-27",
+   "name": "wrong type rpm=null",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": null,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-28",
+   "name": "wrong type status=1",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": 1
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-29",
+   "name": "wrong type status=null",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": null
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-30",
+   "name": "wrong type status=true",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": true
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-31",
+   "name": "wrong type status=\"running\"",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "running"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-32",
+   "name": "wrong type status=\"down\"",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "down"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-33",
+   "name": "wrong type status=\"offline\"",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "offline"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P07-34",
+   "name": "wrong type status=\"DRILLING\"",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "DRILLING"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Item-level: 202 rejected=1 or 400. status must be drilling|idle|moving|maintenance (lowercase). 'down'/'offline' are on drill.rig.status but NOT in the ingest contract.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P08",
+   "name": "NaN literal",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "{\"device_id\":\"E2E-TEST-NGA-DEV01\",\"readings\":[{\"ts\":\"2026-11-27T04:31:00Z\",\"lat\":NaN,\"lon\":106.7,\"depth_m\":1,\"rop_m_h\":1,\"torque_knm\":1,\"pressure_bar\":1,\"rpm\":1,\"status\":\"idle\"}]}",
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P08b",
+   "name": "Infinity literal",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "{\"device_id\":\"E2E-TEST-NGA-DEV01\",\"readings\":[{\"ts\":\"2026-11-27T04:31:00Z\",\"lat\":10.7,\"lon\":106.7,\"depth_m\":Infinity,\"rop_m_h\":1,\"torque_knm\":1,\"pressure_bar\":1,\"rpm\":1,\"status\":\"idle\"}]}",
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-01",
+   "name": "out of range lat=90.0001",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 90.0001,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-02",
+   "name": "out of range lat=-90.5",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": -90.5,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-03",
+   "name": "out of range lon=180.5",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 180.5,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-04",
+   "name": "out of range lon=-181",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": -181,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-05",
+   "name": "out of range depth_m=-0.01",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": -0.01,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-06",
+   "name": "out of range depth_m=1000000000.0",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 1000000000.0,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-07",
+   "name": "out of range rop_m_h=-1",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": -1,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-08",
+   "name": "out of range rop_m_h=1000000.0",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1000000.0,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-09",
+   "name": "out of range rpm=-5",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": -5,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-10",
+   "name": "out of range rpm=1000000.0",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 1000000.0,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-11",
+   "name": "out of range torque_knm=-1",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": -1,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-12",
+   "name": "out of range pressure_bar=-1",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": -1,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-13",
+   "name": "out of range pressure_bar=1000000000.0",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 1000000000.0,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: validate BEFORE insert (no 500). 202 rejected=1 or 400. numeric(8,2): >=1e6 must not 500. Exact ranges still open (Q-IOT4).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-edge-lat90",
+   "name": "boundary lat=90 / lon=180",
+   "priority": "P2",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 90,
+      "lon": 180,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P10-zero",
+   "name": "all-zero metrics (idle)",
+   "priority": "P1",
+   "expect_status": [
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 0,
+      "rop_m_h": 0,
+      "torque_knm": 0,
+      "pressure_bar": 0,
+      "rpm": 0,
+      "status": "idle"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "zero must not be treated as missing",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P11",
+   "name": "unknown device_id",
+   "priority": "P0",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV-NOPE",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED error set is 400/401/413 (no 404 listed). Must NOT auto-create a rig. 400 + rejected/message. rig count unchanged.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P12a",
+   "name": "oversized body 1 MB",
+   "priority": "P1",
+   "expect_status": [
+    413,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "@big:1048576",
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P12b",
+   "name": "oversized body just over 4.5 MB (platform) / 10 MB",
+   "priority": "P0",
+   "expect_status": [
+    413
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "@big:10485760",
+   "file": null,
+   "note": "413. Decision also caps upload at 4MB for Excel; ingest should fail gracefully too.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P13a",
+   "name": "ts 1 day in future",
+   "priority": "P1",
+   "expect_status": [
+    400,
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-28T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Q-IOT6 still open",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P13b",
+   "name": "ts year 1970",
+   "priority": "P1",
+   "expect_status": [
+    400,
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "1970-01-01T00:00:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P13c",
+   "name": "ts without timezone",
+   "priority": "P1",
+   "expect_status": [
+    400,
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "reject or treat as UTC, never as server-local",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P13d",
+   "name": "ts with +07:00 offset",
+   "priority": "P0",
+   "expect_status": [
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T11:30:00+07:00",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": "stored instant == 2026-11-27T04:30:00Z"
+  },
+  {
+   "id": "IOT-P13e",
+   "name": "ts epoch ms as number",
+   "priority": "P2",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": 1795753800000,
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P14",
+   "name": "duplicate (device, ts) twice",
+   "priority": "P0",
+   "expect_status": [
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:40:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 2,
+   "verify": "exactly 1 row; both calls 202 (idempotent). unique(rig_id,ts) exists. Q-IOT7 (first-write vs overwrite) still open."
+  },
+  {
+   "id": "IOT-P14b",
+   "name": "duplicate (device, ts) with DIFFERENT values",
+   "priority": "P1",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:40:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 99,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "Q-IOT7 still open",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P15a",
+   "name": "out-of-order newer first",
+   "priority": "P0",
+   "expect_status": [
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:50:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": "then POST 04:45:00Z: both stored; last_location/last_seen still from 04:50; charts sorted by ts"
+  },
+  {
+   "id": "IOT-P15b",
+   "name": "out-of-order older arrives later",
+   "priority": "P0",
+   "expect_status": [
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:45:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P17",
+   "name": "injection in device_id",
+   "priority": "P0",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "'; DROP TABLE rig;--",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "no 500; tables intact",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P18",
+   "name": "extra/privileged fields ignored",
+   "priority": "P0",
+   "expect_status": [
+    202,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:55:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling",
+      "id": 1,
+      "created_at": "2000-01-01",
+      "rig_id": "00000000-0000-0000-0000-000000000000",
+      "role": "service_role",
+      "__proto__": {
+       "x": 1
+      }
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "mass-assignment: stored row must not take id/created_at/rig_id",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-P19",
+   "name": "unicode/emoji in device_id",
+   "priority": "P2",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV😀",
+    "readings": [
+     {
+      "ts": "2026-11-27T04:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-B01",
+   "name": "batch of 50 valid readings",
+   "priority": "P0",
+   "expect_status": [
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T05:00:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:01:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:02:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:03:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:04:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:05:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:06:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:07:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:08:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:09:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:10:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:11:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:12:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:13:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:14:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:15:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:16:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:17:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:18:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:19:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:20:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:21:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:22:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:23:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:24:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:25:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:26:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:27:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:28:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:29:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:30:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:31:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:32:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:33:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:34:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:35:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:36:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:37:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:38:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:39:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:40:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:41:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:42:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:43:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:44:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:45:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:46:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:47:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:48:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T05:49:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": "valid_batch_50.json",
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": "202 accepted=50 rejected=0"
+  },
+  {
+   "id": "IOT-B02",
+   "name": "batch: empty list",
+   "priority": "P1",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": []
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-B03",
+   "name": "batch: 1 bad among 10 good",
+   "priority": "P0",
+   "expect_status": [
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T06:00:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T06:01:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T06:02:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T06:03:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T06:04:00Z",
+      "lat": 999,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T06:05:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T06:06:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T06:07:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T06:08:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T06:09:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "LOCKED: 202 + counts received/rejected (số nhận/loại). Expected accepted=9 rejected=1 (partial). Never 200 with silent drop, never 500. All-or-nothing would contradict 'số nhận/loại'.",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-B04",
+   "name": "batch: 5 identical readings",
+   "priority": "P1",
+   "expect_status": [
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T07:00:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T07:00:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T07:00:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T07:00:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T07:00:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": "1 row; accepted/rejected documented"
+  },
+  {
+   "id": "IOT-B05",
+   "name": "batch exactly 500 (max)",
+   "priority": "P0",
+   "expect_status": [
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "@batch:500",
+   "file": null,
+   "note": "LOCKED max 500. Must 202 (may be slow).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-B05b",
+   "name": "batch 501 (over max)",
+   "priority": "P0",
+   "expect_status": [
+    400,
+    413
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "@batch:501",
+   "file": null,
+   "note": "LOCKED max 500 => 400 or 413, nothing written (or 202 accepted=0 rejected=501 if they truncate — prefer reject whole request).",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-B06",
+   "name": "batch 20000 (>> max, large body)",
+   "priority": "P1",
+   "expect_status": [
+    413,
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "@batch:20000",
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-B07",
+   "name": "batch of 2 valid readings (sanity)",
+   "priority": "P1",
+   "expect_status": [
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T08:00:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     },
+     {
+      "ts": "2026-11-27T08:01:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": "accepted=2"
+  },
+  {
+   "id": "IOT-R01",
+   "name": "burst 60 valid requests in <5 s (rate-limit probe)",
+   "priority": "P2",
+   "expect_status": [
+    202,
+    429
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T09:00:00Z",
+      "lat": 10.78,
+      "lon": 106.705,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "No rate limit in the decision. Informational. Preview only.",
+   "headers": {},
+   "query": "",
+   "repeat": 60,
+   "verify": ""
+  },
+  {
+   "id": "IOT-L01",
+   "name": "error body hygiene: no stack, SQL, key, env names",
+   "priority": "P0",
+   "expect_status": [
+    400
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": null,
+   "raw": "{bad",
+   "file": null,
+   "note": "runner greps for stack/SQL/SUPABASE/sk_/key value",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": ""
+  },
+  {
+   "id": "IOT-L02",
+   "name": "after a valid ingest, alert evaluation is triggered (item 7)",
+   "priority": "P0",
+   "expect_status": [
+    202
+   ],
+   "key": "valid",
+   "method": "POST",
+   "content_type": "application/json",
+   "body": {
+    "device_id": "E2E-TEST-NGA-DEV01",
+    "readings": [
+     {
+      "ts": "2026-11-27T09:10:00Z",
+      "lat": 11.5,
+      "lon": 107.5,
+      "depth_m": 12.35,
+      "rop_m_h": 1.8,
+      "torque_knm": 420.5,
+      "pressure_bar": 85.2,
+      "rpm": 110,
+      "status": "drilling"
+     }
+    ]
+   },
+   "raw": null,
+   "file": null,
+   "note": "",
+   "headers": {},
+   "query": "",
+   "repeat": 1,
+   "verify": "a geofence alert_event is created (or queued) without waiting for daily cron"
+  }
+ ]
+}

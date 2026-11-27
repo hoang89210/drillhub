@@ -1,0 +1,1085 @@
+{
+  "source": "DECISIONS.md items 5-7 + Bổ sung 11:55",
+  "defaults": {
+    "schedule_delay_pct": 20,
+    "min_planned_m": 5,
+    "rig_stop_hours": 2,
+    "core_recovery_min_pct": 85,
+    "rqd_min_pct": 25,
+    "no_iot_minutes": 15,
+    "over_design_tolerance_m": 0.5,
+    "geofence_buffer_m": 200,
+    "geofence_polygon_lonlat": [
+      [
+        106.7,
+        10.775
+      ],
+      [
+        106.71,
+        10.775
+      ],
+      [
+        106.71,
+        10.785
+      ],
+      [
+        106.7,
+        10.785
+      ]
+    ]
+  },
+  "defaults_locked": [
+    "schedule_delay_pct",
+    "min_planned_m",
+    "rig_stop_hours",
+    "core_recovery_min_pct",
+    "rqd_min_pct",
+    "no_iot_minutes",
+    "over_design_tolerance_m",
+    "geofence_buffer_m",
+    "iot_silence_status=drilling",
+    "stop_semantics=continuous in shift"
+  ],
+  "defaults_open": [
+    "Q-AL10 recovery per session vs average",
+    "Q-AL6 GPS no-fix",
+    "Q-AL7b elapsed-ratio day count"
+  ],
+  "semantics": "strict > / < as written in 11:55",
+  "cases": [
+    {
+      "id": "AL-R1-01",
+      "rule": "R1_schedule_delay",
+      "name": "below 20% (actual 12 / planned 14 = 14.3% behind)",
+      "input": {
+        "design_m": 20,
+        "start": "2026-11-20",
+        "end": "2026-11-30",
+        "as_of": "2026-11-27",
+        "actual_m": 12,
+        "planned_m": 14.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R1-02",
+      "rule": "R1_schedule_delay",
+      "name": "AT 20% (actual 11.2 / planned 14)",
+      "input": {
+        "design_m": 20,
+        "start": "2026-11-20",
+        "end": "2026-11-30",
+        "as_of": "2026-11-27",
+        "actual_m": 11.2,
+        "planned_m": 14.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED strict '>' => no alert",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R1-03",
+      "rule": "R1_schedule_delay",
+      "name": "just above 20% (actual 11.19)",
+      "input": {
+        "design_m": 20,
+        "start": "2026-11-20",
+        "end": "2026-11-30",
+        "as_of": "2026-11-27",
+        "actual_m": 11.19,
+        "planned_m": 14.0
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R1-04",
+      "rule": "R1_schedule_delay",
+      "name": "well above (actual 0 / planned 14 = 100%)",
+      "input": {
+        "design_m": 20,
+        "start": "2026-11-20",
+        "end": "2026-11-30",
+        "as_of": "2026-11-27",
+        "actual_m": 0,
+        "planned_m": 14.0
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R1-05",
+      "rule": "R1_schedule_delay",
+      "name": "on plan (actual=planned=14)",
+      "input": {
+        "design_m": 20,
+        "start": "2026-11-20",
+        "end": "2026-11-30",
+        "as_of": "2026-11-27",
+        "actual_m": 14,
+        "planned_m": 14.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R1-06",
+      "rule": "R1_schedule_delay",
+      "name": "ahead of plan (actual 20 > 14)",
+      "input": {
+        "design_m": 20,
+        "start": "2026-11-20",
+        "end": "2026-11-30",
+        "as_of": "2026-11-27",
+        "actual_m": 20,
+        "planned_m": 14.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R1-07",
+      "rule": "R1_schedule_delay",
+      "name": "planned < 5 m (design=5, early in plan: as_of=start+1 => planned=0.5)",
+      "input": {
+        "design_m": 5,
+        "start": "2026-11-20",
+        "end": "2026-11-30",
+        "as_of": "2026-11-21",
+        "actual_m": 0,
+        "planned_m": 0.5
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: planned>=5 required, no alert even if 100% behind",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R1-08",
+      "rule": "R1_schedule_delay",
+      "name": "planned exactly 5 m, 100% behind",
+      "input": {
+        "design_m": 5,
+        "start": "2026-11-20",
+        "end": "2026-11-25",
+        "as_of": "2026-11-25",
+        "actual_m": 0,
+        "planned_m": 5.0
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "ratio=1, planned=5, (5-0)/5=100%>20 => alert",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R1-09",
+      "rule": "R1_schedule_delay",
+      "name": "start==end (zero span)",
+      "input": {
+        "design_m": 20,
+        "start": "2026-11-20",
+        "end": "2026-11-20",
+        "as_of": "2026-11-27",
+        "actual_m": 0,
+        "planned_m": null
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "must not divide by zero / NaN; no alert",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R1-10",
+      "rule": "R1_schedule_delay",
+      "name": "as_of before start",
+      "input": {
+        "design_m": 20,
+        "start": "2026-11-20",
+        "end": "2026-11-30",
+        "as_of": "2026-11-19",
+        "actual_m": 0,
+        "planned_m": 0.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "planned=0 < 5 => no alert",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R1-11",
+      "rule": "R1_schedule_delay",
+      "name": "as_of after end, not finished (design 20, actual 10)",
+      "input": {
+        "design_m": 20,
+        "start": "2026-11-20",
+        "end": "2026-11-30",
+        "as_of": "2026-12-05",
+        "actual_m": 10,
+        "planned_m": 20.0
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "planned=20, delay=50% => alert",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R1-12",
+      "rule": "R1_schedule_delay",
+      "name": "v01 BH06: design 25 planned 17.5 actual 12 => 31.43%",
+      "input": {
+        "design_m": 25,
+        "start": "2026-11-20",
+        "end": "2026-11-30",
+        "as_of": "2026-11-27",
+        "actual_m": 12,
+        "planned_m": 17.5
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R1-13",
+      "rule": "R1_schedule_delay",
+      "name": "project aggregate v01: planned 185.5 actual 174 => 6.20% (no alert)",
+      "input": {
+        "planned_m": 185.5,
+        "actual_m": 174,
+        "design_m": 265,
+        "start": "2026-11-20",
+        "end": "2026-11-30",
+        "as_of": "2026-11-27"
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: also evaluated at project aggregate",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R2-01",
+      "rule": "R2_rig_stop",
+      "name": "119 min (below 2h)",
+      "input": {
+        "current_stop_minutes": 119
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: máy dừng > 2 giờ liên tục trong ca (strict >).",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R2-02",
+      "rule": "R2_rig_stop",
+      "name": "AT 2h (120 min)",
+      "input": {
+        "current_stop_minutes": 120
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: máy dừng > 2 giờ liên tục trong ca (strict >).",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R2-03",
+      "rule": "R2_rig_stop",
+      "name": "121 min",
+      "input": {
+        "current_stop_minutes": 121
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "LOCKED: máy dừng > 2 giờ liên tục trong ca (strict >).",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R2-04",
+      "rule": "R2_rig_stop",
+      "name": "running (0)",
+      "input": {
+        "current_stop_minutes": 0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: máy dừng > 2 giờ liên tục trong ca (strict >).",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R2-05",
+      "rule": "R2_rig_stop",
+      "name": "10 h",
+      "input": {
+        "current_stop_minutes": 600
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "LOCKED: máy dừng > 2 giờ liên tục trong ca (strict >).",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R2-06",
+      "rule": "R2_rig_stop",
+      "name": "two 1h stops, 5 min apart (not continuous)",
+      "input": {
+        "current_stop_minutes": 55
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED semantics: 'liên tục trong ca' — summed 2h with a gap does not alert; input is the current continuous duration.",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R3-01",
+      "rule": "R3_core_recovery",
+      "name": "below 85",
+      "input": {
+        "core_recovery_pct": 84.9
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "LOCKED: core_recovery < 85% (strict). Q-AL10 (session vs average) still open.",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R3-02",
+      "rule": "R3_core_recovery",
+      "name": "AT 85",
+      "input": {
+        "core_recovery_pct": 85.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: core_recovery < 85% (strict). Q-AL10 (session vs average) still open.",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R3-03",
+      "rule": "R3_core_recovery",
+      "name": "above",
+      "input": {
+        "core_recovery_pct": 85.1
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: core_recovery < 85% (strict). Q-AL10 (session vs average) still open.",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R3-04",
+      "rule": "R3_core_recovery",
+      "name": "100%",
+      "input": {
+        "core_recovery_pct": 100
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: core_recovery < 85% (strict). Q-AL10 (session vs average) still open.",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R3-05",
+      "rule": "R3_core_recovery",
+      "name": "0%",
+      "input": {
+        "core_recovery_pct": 0
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "LOCKED: core_recovery < 85% (strict). Q-AL10 (session vs average) still open.",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R3-06",
+      "rule": "R3_core_recovery",
+      "name": "no value",
+      "input": {
+        "core_recovery_pct": null
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: core_recovery < 85% (strict). Q-AL10 (session vs average) still open.",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R8-01",
+      "rule": "R8_rqd_low",
+      "name": "below 25",
+      "input": {
+        "rqd_pct": 24.9
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "LOCKED: RQD < 25% fires an info-level alert only (not warning/critical). 0001 kind CHECK has no low_rqd — needs 0003.",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R8-02",
+      "rule": "R8_rqd_low",
+      "name": "AT 25",
+      "input": {
+        "rqd_pct": 25.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: RQD < 25% fires an info-level alert only (not warning/critical). 0001 kind CHECK has no low_rqd — needs 0003.",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R8-03",
+      "rule": "R8_rqd_low",
+      "name": "above",
+      "input": {
+        "rqd_pct": 25.1
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: RQD < 25% fires an info-level alert only (not warning/critical). 0001 kind CHECK has no low_rqd — needs 0003.",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R8-04",
+      "rule": "R8_rqd_low",
+      "name": "0%",
+      "input": {
+        "rqd_pct": 0
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "LOCKED: RQD < 25% fires an info-level alert only (not warning/critical). 0001 kind CHECK has no low_rqd — needs 0003.",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R8-05",
+      "rule": "R8_rqd_low",
+      "name": "100%",
+      "input": {
+        "rqd_pct": 100
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: RQD < 25% fires an info-level alert only (not warning/critical). 0001 kind CHECK has no low_rqd — needs 0003.",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R8-06",
+      "rule": "R8_rqd_low",
+      "name": "no value",
+      "input": {
+        "rqd_pct": null
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: RQD < 25% fires an info-level alert only (not warning/critical). 0001 kind CHECK has no low_rqd — needs 0003.",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R4-01",
+      "rule": "R4_spt_abnormal",
+      "name": "N=49 (not >50, no other clause)",
+      "input": {
+        "n": 49,
+        "refusal": false,
+        "depth_m": 6,
+        "prev_same_type_n": 49
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R4-02",
+      "rule": "R4_spt_abnormal",
+      "name": "N=50 AT (not >50)",
+      "input": {
+        "n": 50,
+        "refusal": false,
+        "depth_m": 6,
+        "prev_same_type_n": 50
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R4-03",
+      "rule": "R4_spt_abnormal",
+      "name": "N=51 >50",
+      "input": {
+        "n": 51,
+        "refusal": false,
+        "depth_m": 6
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R4-04",
+      "rule": "R4_spt_abnormal",
+      "name": "raw 'R' at 2.0 m (<5) => N=50 refusal",
+      "input": {
+        "raw": "R",
+        "depth_m": 2.0
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "LOCKED mapping + refusal<5m",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R4-05",
+      "rule": "R4_spt_abnormal",
+      "name": "raw 'R' at 5.0 m (not <5)",
+      "input": {
+        "raw": "R",
+        "depth_m": 5.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "N=50, refusal, depth not <5, N not >50 => no",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R4-06",
+      "rule": "R4_spt_abnormal",
+      "name": "raw '50/15cm' at 8.0 m",
+      "input": {
+        "raw": "50/15cm",
+        "depth_m": 8.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "N=50 refusal, depth>=5 => no",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R4-07",
+      "rule": "R4_spt_abnormal",
+      "name": "raw '50/15cm' at 4.9 m",
+      "input": {
+        "raw": "50/15cm",
+        "depth_m": 4.9
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "refusal <5m => alert",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R4-08",
+      "rule": "R4_spt_abnormal",
+      "name": "drop 52.5% same type (40 -> 19)",
+      "input": {
+        "n": 19,
+        "refusal": false,
+        "depth_m": 17,
+        "prev_same_type_n": 40,
+        "soil_type": "CL"
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R4-09",
+      "rule": "R4_spt_abnormal",
+      "name": "drop exactly 50% (40 -> 20) same type",
+      "input": {
+        "n": 20,
+        "refusal": false,
+        "depth_m": 19,
+        "prev_same_type_n": 40,
+        "soil_type": "CL"
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "strict '>' 50%",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R4-10",
+      "rule": "R4_spt_abnormal",
+      "name": "drop 52.5% but different soil type (no prev_same_type)",
+      "input": {
+        "n": 19,
+        "refusal": false,
+        "depth_m": 17,
+        "prev_same_type_n": null,
+        "soil_type": "SM"
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "nearest overlying SAME type only (Q-AL1b: skip other types vs only immediate layer)",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R4-11",
+      "rule": "R4_spt_abnormal",
+      "name": "N=0 (very soft), no prev",
+      "input": {
+        "n": 0,
+        "refusal": false,
+        "depth_m": 6,
+        "prev_same_type_n": null
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R4-12",
+      "rule": "R4_spt_abnormal",
+      "name": "no value",
+      "input": {
+        "n": null,
+        "refusal": false,
+        "depth_m": 6
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R4-13",
+      "rule": "R4_spt_abnormal",
+      "name": "invalid raw 'abc' must not 500 / not alert",
+      "input": {
+        "raw": "abc",
+        "depth_m": 3
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: validate before insert",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R5-01",
+      "rule": "R5_depth_exceeds_design",
+      "name": "0.6 m below design",
+      "input": {
+        "actual_depth_m": 29.9,
+        "design_depth_m": 30
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: vượt độ sâu thiết kế > 0.5 m (strict > design+0.5).",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R5-02",
+      "rule": "R5_depth_exceeds_design",
+      "name": "AT design depth",
+      "input": {
+        "actual_depth_m": 30.0,
+        "design_depth_m": 30
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: vượt độ sâu thiết kế > 0.5 m (strict > design+0.5).",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R5-03",
+      "rule": "R5_depth_exceeds_design",
+      "name": "1 cm over (inside 0.5 m tolerance) — was alert before 11:55, now NO",
+      "input": {
+        "actual_depth_m": 30.01,
+        "design_depth_m": 30
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: vượt độ sâu thiết kế > 0.5 m (strict > design+0.5).",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R5-04",
+      "rule": "R5_depth_exceeds_design",
+      "name": "AT +0.5 m tolerance",
+      "input": {
+        "actual_depth_m": 30.5,
+        "design_depth_m": 30
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: vượt độ sâu thiết kế > 0.5 m (strict > design+0.5).",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R5-05",
+      "rule": "R5_depth_exceeds_design",
+      "name": "1 cm past +0.5 m",
+      "input": {
+        "actual_depth_m": 30.51,
+        "design_depth_m": 30
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "LOCKED: vượt độ sâu thiết kế > 0.5 m (strict > design+0.5).",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R5-06",
+      "rule": "R5_depth_exceeds_design",
+      "name": "0.1 m past +0.5 m",
+      "input": {
+        "actual_depth_m": 30.6,
+        "design_depth_m": 30
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "LOCKED: vượt độ sâu thiết kế > 0.5 m (strict > design+0.5).",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R5-07",
+      "rule": "R5_depth_exceeds_design",
+      "name": "far over",
+      "input": {
+        "actual_depth_m": 45,
+        "design_depth_m": 30
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "LOCKED: vượt độ sâu thiết kế > 0.5 m (strict > design+0.5).",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R6-01",
+      "rule": "R6_no_iot_data",
+      "name": "14 min, drilling",
+      "input": {
+        "minutes_since_last_reading": 14,
+        "rig_status": "drilling"
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: im lặng IoT > 15 phút khi rig ở trạng thái drilling only (strict >).",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R6-02",
+      "rule": "R6_no_iot_data",
+      "name": "AT 15 min, drilling",
+      "input": {
+        "minutes_since_last_reading": 15,
+        "rig_status": "drilling"
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: im lặng IoT > 15 phút khi rig ở trạng thái drilling only (strict >).",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R6-03",
+      "rule": "R6_no_iot_data",
+      "name": "16 min, drilling",
+      "input": {
+        "minutes_since_last_reading": 16,
+        "rig_status": "drilling"
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "LOCKED: im lặng IoT > 15 phút khi rig ở trạng thái drilling only (strict >).",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R6-04",
+      "rule": "R6_no_iot_data",
+      "name": "fresh, drilling",
+      "input": {
+        "minutes_since_last_reading": 0,
+        "rig_status": "drilling"
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: im lặng IoT > 15 phút khi rig ở trạng thái drilling only (strict >).",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R6-05",
+      "rule": "R6_no_iot_data",
+      "name": "16 min, moving (NOT in scope)",
+      "input": {
+        "minutes_since_last_reading": 16,
+        "rig_status": "moving"
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: im lặng IoT > 15 phút khi rig ở trạng thái drilling only (strict >).",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R6-06",
+      "rule": "R6_no_iot_data",
+      "name": "500 min, moving",
+      "input": {
+        "minutes_since_last_reading": 500,
+        "rig_status": "moving"
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: im lặng IoT > 15 phút khi rig ở trạng thái drilling only (strict >).",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R6-07",
+      "rule": "R6_no_iot_data",
+      "name": "500 min, maintenance",
+      "input": {
+        "minutes_since_last_reading": 500,
+        "rig_status": "maintenance"
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: im lặng IoT > 15 phút khi rig ở trạng thái drilling only (strict >).",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R6-08",
+      "rule": "R6_no_iot_data",
+      "name": "500 min, idle",
+      "input": {
+        "minutes_since_last_reading": 500,
+        "rig_status": "idle"
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED: im lặng IoT > 15 phút khi rig ở trạng thái drilling only (strict >).",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R7-01",
+      "rule": "R7_geofence",
+      "name": "centre",
+      "input": {
+        "lon": 106.705,
+        "lat": 10.78,
+        "distance_outside_m": 0.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "inside => distance 0 (computed 0.0 m outside)",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R7-02",
+      "rule": "R7_geofence",
+      "name": "1 m inside west edge",
+      "input": {
+        "lon": 106.7000091444882,
+        "lat": 10.78,
+        "distance_outside_m": 0.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "inside (computed 0.0 m outside)",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R7-03",
+      "rule": "R7_geofence",
+      "name": "~1 m outside west edge (inside 200 m buffer) — was alert before 11:55, now NO",
+      "input": {
+        "lon": 106.6999908555118,
+        "lat": 10.78,
+        "distance_outside_m": 1.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "LOCKED buffer 200 m (computed 1.0 m outside)",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R7-04",
+      "rule": "R7_geofence",
+      "name": "199 m outside west edge (below)",
+      "input": {
+        "lon": 106.69818024684874,
+        "lat": 10.78,
+        "distance_outside_m": 199.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "strict > 200 (computed 199.0 m outside)",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R7-05",
+      "rule": "R7_geofence",
+      "name": "AT 200 m outside west edge",
+      "input": {
+        "lon": 106.69817110236053,
+        "lat": 10.78,
+        "distance_outside_m": 200.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "strict > 200 => no alert (computed 200.0 m outside)",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R7-06",
+      "rule": "R7_geofence",
+      "name": "201 m outside west edge",
+      "input": {
+        "lon": 106.69816195787234,
+        "lat": 10.78,
+        "distance_outside_m": 201.0
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "just above buffer (computed 201.0 m outside)",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R7-07",
+      "rule": "R7_geofence",
+      "name": "exactly on west edge",
+      "input": {
+        "lon": 106.7,
+        "lat": 10.78,
+        "distance_outside_m": 0.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "on-edge => distance 0 => no alert (computed 0.0 m outside)",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R7-08",
+      "rule": "R7_geofence",
+      "name": "exactly on vertex",
+      "input": {
+        "lon": 106.7,
+        "lat": 10.775,
+        "distance_outside_m": 0.0
+      },
+      "expected_alert": false,
+      "ambiguous": false,
+      "note": "on-edge => distance 0 (computed 0.0 m outside)",
+      "priority": "P1"
+    },
+    {
+      "id": "AL-R7-09",
+      "rule": "R7_geofence",
+      "name": "far outside (Ho Chi Minh swap-scale)",
+      "input": {
+        "lon": 107.5,
+        "lat": 11.5,
+        "distance_outside_m": 117310.29
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": ">> 200 m (computed 117310.3 m outside)",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R7-10",
+      "rule": "R7_geofence",
+      "name": "lat/lon swapped (centre numbers)",
+      "input": {
+        "lon": 10.78,
+        "lat": 106.705,
+        "distance_outside_m": 11110183.08
+      },
+      "expected_alert": true,
+      "ambiguous": false,
+      "note": "must not pass as inside; far outside (computed 11110183.1 m outside)",
+      "priority": "P0"
+    },
+    {
+      "id": "AL-R7-11",
+      "rule": "R7_geofence",
+      "name": "(0,0) null island",
+      "input": {
+        "lon": 0.0,
+        "lat": 0.0,
+        "distance_outside_m": 11938254.21
+      },
+      "expected_alert": true,
+      "ambiguous": true,
+      "note": "Q-AL6 still open (GPS no-fix). Currently ALERT because distance >> 200 m. (computed 11938254.2 m outside)",
+      "priority": "P1"
+    }
+  ],
+  "stateful_cases": [
+    {
+      "id": "AL-S-01",
+      "priority": "P0",
+      "name": "No-alert baseline: all metrics normal (8 rules) -> 0 open alert_event rows",
+      "expected": "0 open events"
+    },
+    {
+      "id": "AL-S-02",
+      "priority": "P0",
+      "name": "Dedup: same breached condition evaluated 3 times -> exactly 1 open event",
+      "expected": "1 open event. LOCKED (11:55): partial unique on dedupe_key WHERE status<>'resolved' (open and ack share the key; retrigger allowed after resolved). 0003 is supposed to add this; 0001 still has an unconditional unique and no status column."
+    },
+    {
+      "id": "AL-S-03",
+      "priority": "P0",
+      "name": "Resolve + retrigger: breach -> resolved -> breach again -> 2 events (first no longer open)",
+      "expected": "2 events, 1 open, no 500. Relies on partial unique WHERE status<>'resolved' (0003)."
+    },
+    {
+      "id": "AL-S-04",
+      "priority": "P1",
+      "name": "Rule disabled (enabled=false) -> no event though breached",
+      "expected": "0 events"
+    },
+    {
+      "id": "AL-S-05",
+      "priority": "P1",
+      "name": "Threshold edited (delay X 20->40) -> 25% behind no longer alerts",
+      "expected": "no event"
+    },
+    {
+      "id": "AL-S-06",
+      "priority": "P1",
+      "name": "Per-borehole vs project: BH delayed but project aggregate not (v01) -> borehole events only, no project-level event",
+      "expected": "events for BH06-10 only (see v01_expected_kpis.json)"
+    },
+    {
+      "id": "AL-S-07",
+      "priority": "P1",
+      "name": "All 8 rules breached in same evaluation -> 8 distinct open events (R8 is info-level)",
+      "expected": "8 events; RQD one has severity=info"
+    },
+    {
+      "id": "AL-S-08",
+      "priority": "P1",
+      "name": "Invalid threshold input rejected 400",
+      "expected": "400"
+    },
+    {
+      "id": "AL-S-09",
+      "priority": "P0",
+      "name": "Evaluation triggers exist: after import, after IoT batch, POST /api/cron/evaluate with CRON_SECRET, lazy iot_silence on dashboard",
+      "expected": "LOCKED item 7. Preview: curl evaluate endpoint. Unauthenticated evaluate -> 401."
+    },
+    {
+      "id": "AL-S-10",
+      "priority": "P0",
+      "name": "iot_silence can fire within N minutes (evaluate or dashboard lazy), not only at daily cron",
+      "expected": "event appears after calling /api/cron/evaluate once the silence window is exceeded"
+    }
+  ]
+}
