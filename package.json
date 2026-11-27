@@ -8,11 +8,16 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:qa-m1": "tsx scripts/qa-run-m1.mts"
   },
   "dependencies": {
+    "@rolldown/binding-win32-x64-msvc": "^1.3.4",
+    "echarts": "^6.1.0",
     "exceljs": "^4.4.0",
+    "maplibre-gl": "^6.19.0",
     "next": "16.4.6",
+    "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -21,12 +26,14 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.4",
+    "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },

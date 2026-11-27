@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** M0: only the home placeholder. Monitoring screens come back in M1. */
-const LINKS = [{ href: "/", label: "Trang chủ" }];
+/** M1: dashboard is the main monitoring screen. */
+const LINKS = [
+  { href: "/", label: "Trang chủ" },
+  { href: "/dashboard", label: "Quan trắc" },
+];
 
 export default function NavLinks() {
   const path = usePathname();
