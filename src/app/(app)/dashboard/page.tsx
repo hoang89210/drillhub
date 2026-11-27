@@ -1,9 +1,11 @@
 import Link from "next/link";
 import Chart from "@/components/Chart";
+import SiteMapLazy from "@/components/SiteMapLazy";
 import StrataTable from "@/components/StrataTable";
 import { HoleStatusBadge, Kpi, Panel, RIG_STATUS_LABEL, SeverityBadge, fmt } from "@/components/ui";
 import { getLiveSnapshot } from "@/lib/data";
 import { dashboardKpis, downtimeByReason, holeProgress, progressSeries, qualityByHole, rigProductivity } from "@/lib/metrics";
+import { buildMapData } from "@/lib/mapdata";
 import { runAlerts } from "@/lib/services";
 import { formatDateVi, todayBangkok } from "@/lib/util/dates";
 
@@ -12,7 +14,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const asOf = todayBangkok();
   const { repo, snap } = await getLiveSnapshot();
   await runAlerts(repo, snap, asOf); // lazy evaluation on open (DECISIONS #7)
-  const openAlerts = (await repo.listAlertEvents(500)).filter((e) => e.status === "open");
+  const SEV_RANK: Record<string, number> = { critical: 0, warning: 1, info: 2 };
+  const openAlerts = (await repo.listAlertEvents(500))
+    .filter((e) => e.status !== "resolved")
+    .sort((a, b) => (SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9) || b.createdAt.localeCompare(a.createdAt));
+  const mapData = buildMapData(snap, await repo.listAlertRules(), asOf);
   const k = dashboardKpis(snap, asOf);
   const series = progressSeries(snap, asOf);
   const rigs = rigProductivity(snap);
@@ -79,32 +85,50 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-        <Kpi label="Mét khoan luỹ kế" value={`${fmt(k.actualMeters, 0)} m`} sub={`Kế hoạch ${fmt(k.plannedMeters, 0)} / thiết kế ${fmt(k.designMeters, 0)} m`} />
-        <Kpi label="Tiến độ" value={k.delayPct > 0 ? `Chậm ${fmt(k.delayPct)}%` : `Vượt ${fmt(-k.delayPct)}%`} tone={k.delayPct > 20 ? "bad" : k.delayPct > 0 ? "warn" : "ok"} sub="so với kế hoạch" />
-        <Kpi label="Hố khoan" value={`${k.holes.done}/${k.holes.total}`} sub={`${k.holes.inProgress} đang · ${k.holes.notStarted} chưa`} />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+        <Kpi
+          label="Mét khoan luỹ kế"
+          value={`${fmt(k.actualMeters, 0)} m`}
+          sub={`Kế hoạch ${fmt(k.plannedMeters, 0)} / thiết kế ${fmt(k.designMeters, 0)} m`}
+          bar={k.designMeters ? k.actualMeters / k.designMeters : undefined}
+          marker={k.designMeters ? k.plannedMeters / k.designMeters : undefined}
+        />
+        <Kpi label="Tiến độ" value={Math.abs(k.delayPct) < 0.05 ? "0%" : k.delayPct > 0 ? `Chậm ${fmt(k.delayPct)}%` : `Vượt ${fmt(-k.delayPct)}%`} tone={k.delayPct > 20 ? "bad" : k.delayPct > 0 ? "warn" : "ok"} sub={Math.abs(k.delayPct) < 0.05 ? "Đúng kế hoạch (Σ mét)" : "so với kế hoạch (Σ mét)"} />
+        <Kpi label="Hố khoan xong" value={`${k.holes.done}/${k.holes.total}`} sub={`${k.holes.inProgress} đang · ${k.holes.notStarted} chưa`} bar={k.holes.total ? k.holes.done / k.holes.total : undefined} />
+        <Kpi
+          label="Máy đang khoan"
+          value={`${mapData.rigs.filter((r) => r.status === "drilling").length}/${snap.rigs.length}`}
+          sub={mapData.rigs.some((r) => r.outside) ? <span className="text-red-300">{mapData.rigs.filter((r) => r.outside).length} máy ngoài vùng</span> : "Tất cả trong vùng dự án"}
+        />
         <Kpi label="Mét hôm nay" value={`${fmt(k.todayMeters)} m`} sub={`Giờ dừng ${fmt(k.todayDownHours)} h`} />
         <Kpi label="Core recovery TB" value={k.avgRecovery == null ? "—" : `${fmt(k.avgRecovery)}%`} tone={k.avgRecovery != null && k.avgRecovery < 85 ? "warn" : undefined} />
         <Kpi label="RQD TB" value={k.avgRqd == null ? "—" : `${fmt(k.avgRqd)}%`} />
-        <Kpi label="Cảnh báo mở" value={openAlerts.length} tone={openAlerts.some((a) => a.severity === "critical") ? "bad" : openAlerts.length ? "warn" : "ok"} sub={<Link href="/alerts" className="text-sky-300">Xem chi tiết →</Link>} />
+        <Kpi label="Cảnh báo chưa đóng" value={openAlerts.length} tone={openAlerts.some((a) => a.severity === "critical") ? "bad" : openAlerts.length ? "warn" : "ok"} sub={<Link href="/alerts" className="text-sky-300">Xem chi tiết →</Link>} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <Panel title="Tiến độ mét khoan: thực tế vs kế hoạch" className="xl:col-span-2">
-          <Chart option={progressOpt} height={300} />
+        <Panel title="Bản đồ vệ tinh hiện trường" className="xl:col-span-2" right={<Link href="/map" className="text-xs text-sky-300">Mở bản đồ lớn →</Link>}>
+          <SiteMapLazy data={mapData} height={420} compact />
         </Panel>
-        <Panel title={`Cảnh báo đang mở (${openAlerts.length})`} right={<Link href="/alerts" className="text-xs text-sky-300">Tất cả →</Link>}>
-          <ul className="max-h-[300px] space-y-2 overflow-auto text-sm">
-            {openAlerts.slice(0, 12).map((a) => (
-              <li key={a.id} className="flex gap-2">
+        <Panel title={`Cảnh báo chưa đóng (${openAlerts.length})`} right={<Link href="/alerts" className="text-xs text-sky-300">Tất cả →</Link>}>
+          <ul className="max-h-[420px] space-y-1.5 overflow-auto text-sm">
+            {openAlerts.slice(0, 14).map((a) => (
+              <li key={a.id} className={`flex items-start gap-2 rounded-md px-2 py-1.5 ${a.severity === "critical" ? "bg-red-500/5" : ""}`}>
                 <SeverityBadge s={a.severity} />
-                <span className="text-[13px] leading-snug">{a.message}</span>
+                <span className="text-[13px] leading-snug">
+                  {a.message}
+                  {a.status === "ack" ? <span className="ml-1 text-[11px] text-muted">(đã xác nhận)</span> : null}
+                </span>
               </li>
             ))}
             {openAlerts.length === 0 ? <li className="text-muted">Không có cảnh báo.</li> : null}
           </ul>
         </Panel>
       </div>
+
+      <Panel title="Tiến độ mét khoan: thực tế vs kế hoạch">
+        <Chart option={progressOpt} height={300} />
+      </Panel>
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Panel title="Năng suất theo máy (toàn dự án)" className="xl:col-span-2">

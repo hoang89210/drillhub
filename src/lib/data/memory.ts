@@ -29,7 +29,7 @@ export class MemoryRepository implements DrillRepository {
     this.snap = structuredClone(seed);
     for (const rig of this.snap.rigs) {
       const last = this.snap.iot.filter((r) => r.rigCode === rig.code).reduce<IotReading | undefined>((a, r) => (!a || r.ts > a.ts ? r : a), undefined);
-      if (last && !rig.lastSeenAt) Object.assign(rig, { lastSeenAt: last.ts, lastLat: last.lat, lastLon: last.lon });
+      if (last && !rig.lastSeenAt) Object.assign(rig, { lastSeenAt: last.ts, lastLat: last.lat, lastLon: last.lon }, last.status ? { status: last.status } : {});
     }
   }
 
