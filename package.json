@@ -11,7 +11,8 @@
     "test": "vitest run",
     "samples": "tsx --tsconfig tsconfig.json scripts/gen-samples.ts",
     "check:fixtures": "tsx --tsconfig tsconfig.json scripts/check-fixtures.ts",
-    "simulate": "tsx --tsconfig tsconfig.json scripts/simulate-iot.ts"
+    "simulate": "tsx --tsconfig tsconfig.json scripts/simulate-iot.ts",
+    "gen:test-data": "tsx --tsconfig tsconfig.json scripts/gen-test-data.ts"
   },
   "dependencies": {
     "echarts": "^6.1.0",
