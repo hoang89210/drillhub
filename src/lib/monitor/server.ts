@@ -3,6 +3,7 @@ import type { QueryResultRow } from "pg";
 import { getPool } from "@/lib/data";
 import { buildImportPlan, type ImportContext, type SqlStatement } from "./importPlan";
 import { buildManualEntryPlan, type ManualEntryInput } from "./manualEntry";
+import { buildInclProfilePlan, type InclProfileInput } from "./inclProfile";
 import type { WorkbookParseResult } from "@/lib/ingest/parseWorkbook";
 import {
   computeCrack, computePositionDeltas, computeSettlement, computeTilt, computeWater,
@@ -59,6 +60,25 @@ export async function submitManualEntry(input: ManualEntryInput): Promise<{ cycl
     for (const s of plan.statements) await client.query(s.text, s.values);
     await client.query("commit");
     return { cycleId: plan.cycleId, statements: plan.statements.length };
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** Store a raw inclinometer profile (and derived extremes when a calibration scale is given). */
+export async function submitInclProfile(input: InclProfileInput): Promise<{
+  cycleId: string; statements: number; derivedRows: number;
+}> {
+  const client = await getPool().connect();
+  try {
+    await client.query("begin");
+    const plan = buildInclProfilePlan(input);
+    for (const s of plan.statements) await client.query(s.text, s.values);
+    await client.query("commit");
+    return { cycleId: plan.cycleId, statements: plan.statements.length, derivedRows: plan.derivedRows };
   } catch (error) {
     await client.query("rollback").catch(() => undefined);
     throw error;

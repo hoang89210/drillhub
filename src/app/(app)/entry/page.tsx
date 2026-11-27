@@ -11,6 +11,9 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
         <p className="text-sm text-muted">Lưu số đo gốc và tính lại derived trong cùng transaction; cảnh báo được đánh giá ngay.</p>
       </div>
       <ManualEntryForm initialProjectId={projectId} />
+      <p className="text-sm text-muted">
+        Cần ảnh/profile/file máy? <a className="text-accent underline" href={`/entry/field?projectId=${projectId ?? ""}`}>Mở nhập hiện trường</a>
+      </p>
     </div>
   );
 }
