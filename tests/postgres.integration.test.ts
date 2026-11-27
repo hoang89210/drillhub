@@ -1,161 +1,173 @@
 /**
- * Postgres adapter integration test — runs only with TEST_DATABASE_URL (a DISPOSABLE database with
- * migrations 0001→0004 applied, connected as drill_app). Locally:
- *   bash scripts/test-migrations.sh   # creates mig_a (fresh 0001→0004)
- *   TEST_DATABASE_URL=postgres://drill_app:<pw>@127.0.0.1:5432/mig_a npx vitest run tests/postgres.integration.test.ts
- * It DELETES all rows in schema drill of that database.
+ * Postgres integration tests — run only when the TEST_DATABASE_URL* variables point at DISPOSABLE
+ * local databases prepared by `bash scripts/test-migrations.sh` (connected as drill_app):
+ *   TEST_DATABASE_URL                 mig_a  0001→0004 + 0006
+ *   TEST_DATABASE_URL_PROD_AUTH_ONLY  mig_p  prod today: schema drill = app_user, login_attempt, revoked_session only
+ *   TEST_DATABASE_URL_PROD_MONITOR    mig_s  mig_p + 0006
+ *   TEST_DATABASE_URL_MONITOR_ONLY    mig_c  0006 alone (no schema drill)
+ *   TEST_DATABASE_URL_NO0004          mig_n  0001→0003 (auth tables missing)
+ * scripts/gate.sh sets them automatically when local PG is up.
  */
-import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PostgresRepository } from "@/lib/data/postgres";
-import { parseWorkbook } from "@/lib/ingest/excel";
-import { runAlerts } from "@/lib/services";
-import { generateSnapshot } from "@/lib/sim/seed";
-import { qaExists, qaPath } from "./helpers";
+import { randomBytes, scryptSync } from "node:crypto";
+import { Pool } from "pg";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { PostgresAuthStore } from "@/lib/data/authStore";
+import { pgPoolConfig } from "@/lib/data/pg";
+import { MONITOR_TABLES } from "@/lib/monitor/schema";
+import { assertMonitorApplied, monitorStatusFor } from "@/lib/monitor/status";
 
-const URL_ = process.env.TEST_DATABASE_URL;
-const NOW = new Date();
-const ASOF = new Date(NOW.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+const A = process.env.TEST_DATABASE_URL;
+const P = process.env.TEST_DATABASE_URL_PROD_AUTH_ONLY;
+const S = process.env.TEST_DATABASE_URL_PROD_MONITOR;
+const C = process.env.TEST_DATABASE_URL_MONITOR_ONLY;
+const N = process.env.TEST_DATABASE_URL_NO0004;
 
-describe.skipIf(!URL_)("PostgresRepository (live DB)", () => {
-  let repo: PostgresRepository;
-  const meta = (filename: string) => ({ id: "x", filename, createdAt: NOW.toISOString(), uploadedBy: "t@demo", rowsTotal: 1, rowsOk: 1, rowsError: 0, errors: [] });
-  async function importFile(file: string) {
-    const snap = await repo.getSnapshot();
-    const parsed = await parseWorkbook(new Uint8Array(readFileSync(qaPath("excel", file))), {
-      existingRigCodes: new Set(snap.rigs.map((r) => r.code)),
-      existingHoles: new Map(snap.boreholes.map((b) => [b.code, { designDepth: b.designDepth }])),
-      today: ASOF,
-    });
-    expect(parsed.accepted).toBe(true);
-    return repo.importBatch(parsed.batch, meta(file));
-  }
+const pools: Pool[] = [];
+const pool = (url: string) => {
+  const p = new Pool(pgPoolConfig({ connectionString: url, ssl: false, max: 2 }));
+  pools.push(p);
+  return p;
+};
+afterAll(async () => {
+  await Promise.all(pools.map((p) => p.end()));
+});
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  const { resetDataLayerForTests } = await import("@/lib/data");
+  await resetDataLayerForTests();
+});
 
-  beforeAll(async () => {
-    repo = PostgresRepository.create({ connectionString: URL_!, ssl: false });
-    const pool = (repo as unknown as { pool: import("pg").Pool }).pool;
-    for (const t of ["alert_event", "alert_rule", "daily_report", "iot_reading", "spt", "core_recovery", "soil_layer", "drill_session", "import_batch", "borehole", "rig", "site", "report_recipient", "project", "login_attempt", "revoked_session"]) {
-      await pool.query(`delete from drill.${t}`);
-    }
-  });
-  afterAll(async () => repo?.close());
+/** A throwaway user with a fresh random password (nothing secret is committed). */
+function testUser() {
+  const password = randomBytes(12).toString("base64url");
+  const salt = randomBytes(16);
+  const hash = scryptSync(password, salt, 32, { N: 16384, r: 8, p: 1 });
+  const email = `it-${randomBytes(5).toString("hex")}@example.invalid`;
+  const user = { email, role: "admin", displayName: "IT", passwordHash: `scrypt$16384$8$1$${salt.toString("base64")}$${hash.toString("base64")}` };
+  return { email, password, json: JSON.stringify([user]) };
+}
+const loginReq = (email: string, password: string, ip = "192.0.2.10") =>
+  new Request("http://localhost/api/auth/login", { method: "POST", headers: { "content-type": "application/json", "x-vercel-forwarded-for": ip }, body: JSON.stringify({ email, password }) });
 
-  it("empty DB => no project; seed is idempotent and only-if-empty", async () => {
-    expect(await repo.hasProject()).toBe(false);
-    const seed = generateSnapshot({ asOf: ASOF, now: NOW });
-    const [a, b] = await Promise.all([repo.seedProject(seed, { onlyIfEmpty: true }), repo.seedProject(seed, { onlyIfEmpty: true })]);
-    expect([a, b].filter(Boolean)).toHaveLength(1); // advisory lock: exactly one seeds
-    const snap = await repo.getSnapshot();
-    expect(snap.project.isDemo).toBe(true);
-    expect(snap.boreholes).toHaveLength(30);
-    expect(snap.rigs.length).toBeGreaterThanOrEqual(5);
-    expect(snap.sessions.length).toBe(seed.sessions.length);
-    expect(snap.sptTests.length).toBe(seed.sptTests.length);
-    expect(snap.iot.length).toBe(seed.iot.length);
-    expect(snap.project.boundary.length).toBeGreaterThan(3);
+describe.skipIf(!P)("PROD TODAY: schema drill has only app_user / login_attempt / revoked_session (no 0006)", () => {
+  it("the DB really is in the prod state", async () => {
+    const r = await pool(P!).query(`select string_agg(tablename, ',' order by tablename) as t from pg_tables where schemaname = 'drill'`);
+    expect(r.rows[0].t).toBe("app_user,login_attempt,revoked_session");
   });
 
-  it.skipIf(!qaExists("excel", "valid/v01_basic.xlsx"))("import v01 then v12 (same content) => no duplicates, second run only updates", async () => {
-    const first = await importFile("valid/v01_basic.xlsx");
-    const n1 = (await repo.getSnapshot()).sessions.length;
-    const second = await importFile("valid/v12_same_as_v01_for_idempotency.xlsx");
-    const n2 = (await repo.getSnapshot()).sessions.length;
-    expect(n2).toBe(n1);
-    expect(second.sessions.inserted).toBe(0);
-    expect(second.sessions.updated).toBe(first.sessions.inserted + first.sessions.updated);
-    expect((await repo.listImportBatches()).length).toBe(2);
+  it("POST /api/auth/login works: 200 + session cookie, wrong password 401 recorded, limiter 429, never 503", async () => {
+    const u = testUser();
+    vi.stubEnv("DATA_SOURCE", "postgres");
+    vi.stubEnv("DATABASE_URL", P!);
+    vi.stubEnv("SESSION_SECRET", "s".repeat(40));
+    vi.stubEnv("DEMO_USERS_JSON", u.json);
+    vi.stubEnv("VERCEL", "1");
+    const ip = `192.0.2.${Math.floor(Math.random() * 200) + 20}`;
+    const { POST } = await import("@/app/api/auth/login/route");
+    const ok = await POST(loginReq(u.email, u.password, ip));
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("set-cookie")).toMatch(/^dh_session=/);
+    const body = await ok.json();
+    expect(JSON.stringify(body)).not.toContain("scrypt");
+    const before = (await pool(P!).query(`select count(*)::int as n from drill.login_attempt`)).rows[0].n;
+    expect((await POST(loginReq(u.email, "wrong-password", ip))).status).toBe(401);
+    const after = (await pool(P!).query(`select count(*)::int as n from drill.login_attempt`)).rows[0].n;
+    expect(after - before).toBe(2); // ip key + email key
+    for (let i = 0; i < 9; i++) await POST(loginReq(`probe${i}@example.invalid`, "x", ip));
+    expect((await POST(loginReq(u.email, u.password, ip))).status).toBe(429);
   });
 
-  it.skipIf(!qaExists("excel", "valid/v13_vn2000_coords.xlsx"))("VN2000 rows stored raw, location NULL (no fabricated point)", async () => {
-    await importFile("valid/v13_vn2000_coords.xlsx");
-    const vn = (await repo.getSnapshot()).boreholes.filter((b) => b.crs === "VN2000");
-    expect(vn.length).toBeGreaterThan(0);
-    for (const b of vn) {
-      expect(b.lat).toBeUndefined();
-      expect(b.x).toBeGreaterThan(1000);
-    }
+  it("logout revocation + session lookup use only drill.revoked_session", async () => {
+    const store = new PostgresAuthStore(pool(P!));
+    const jti = `jti-${randomBytes(9).toString("hex")}`;
+    expect(await store.isSessionRevoked(jti)).toBe(false);
+    await store.revokeSession(jti, new Date(Date.now() + 3600_000).toISOString());
+    expect(await store.isSessionRevoked(jti)).toBe(true);
+    expect(store.missing0004).toBe(false);
   });
 
-  it("failed import leaves the DB unchanged (single transaction)", async () => {
-    const before = await repo.getSnapshot();
-    const bad = {
-      rigs: [{ code: "KD-77", supplier: "x", status: "idle" as const }],
-      boreholes: [],
-      sessions: [{ date: ASOF, shift: "day" as const, boreholeCode: "NO-SUCH-HOLE", rigCode: "KD-77", fromDepth: 0, toDepth: 1, runHours: 1, downHours: 0 }],
-      soilLayers: [],
-      sptTests: [],
-      coreRuns: [],
-    };
-    await expect(repo.importBatch(bad, meta("bad.xlsx"))).rejects.toThrow();
-    const after = await repo.getSnapshot();
-    expect(after.rigs.map((r) => r.code)).toEqual(before.rigs.map((r) => r.code));
-    expect((await repo.listImportBatches()).some((b) => b.filename === "bad.xlsx")).toBe(false);
+  it("health/db: dbOk, auth tables present, monitor reported separately as NOT applied", async () => {
+    vi.stubEnv("DATA_SOURCE", "postgres");
+    vi.stubEnv("DATABASE_URL", P!);
+    const { checkDb } = await import("@/lib/data/dbcheck");
+    const v = await checkDb();
+    expect(v).toMatchObject({ dbOk: true, migration0004: true, migrationMonitor: false, monitorTables: 0, schemaTables: 3 });
   });
 
-  it("RQD-only core rows are accepted (0004: recovery_pct nullable)", async () => {
-    const hole = (await repo.getSnapshot()).boreholes[0].code;
-    const r = await repo.importBatch({ rigs: [], boreholes: [], sessions: [], soilLayers: [], sptTests: [], coreRuns: [{ boreholeCode: hole, fromDepth: 77, toDepth: 78, recoveryPct: null as never, rqd: 40 }] }, meta("rqd.xlsx"));
-    expect(r.coreRuns.inserted).toBe(1);
-  });
-
-  it("alerts: one active event per dedupe key; ack keeps it; resolve => fires again; disabled rule => resolved", async () => {
-    const snap = await repo.getSnapshot();
-    const r1 = await runAlerts(repo, snap, ASOF, NOW);
-    expect(r1.inserted.length).toBeGreaterThan(0);
-    const r2 = await runAlerts(repo, snap, ASOF, NOW);
-    expect(r2.inserted).toHaveLength(0);
-    const geo = (await repo.listAlertEvents()).find((e) => e.kind === "geofence" && e.status === "open")!;
-    expect(geo).toBeTruthy();
-    expect(await repo.ackAlertEvents([geo.id], "m@demo", NOW.toISOString())).toBe(1);
-    expect((await runAlerts(repo, snap, ASOF, NOW)).inserted).toHaveLength(0);
-    expect(await repo.resolveAlertEvents([geo.id], "m@demo", NOW.toISOString())).toBe(1);
-    const again = await runAlerts(repo, snap, ASOF, NOW);
-    expect(again.inserted.map((e) => e.dedupeKey)).toContain(geo.dedupeKey);
-    const rules = (await repo.listAlertRules()).map((r) => (r.kind === "geofence" ? { ...r, enabled: false } : r));
-    await repo.saveAlertRules(rules);
-    await runAlerts(repo, snap, ASOF, NOW);
-    const active = (await repo.listAlertEvents()).filter((e) => e.kind === "geofence" && e.status !== "resolved");
-    expect(active).toHaveLength(0);
-    expect((await repo.listAlertEvents()).find((e) => e.kind === "geofence" && e.resolvedBy === "rule_disabled")).toBeTruthy();
-  });
-
-  it("IoT: duplicate (rig, ts) keeps the first; rig position never moves back in time", async () => {
-    const t1 = new Date(NOW.getTime() + 60_000).toISOString();
-    const t0 = new Date(NOW.getTime() - 3600_000 * 30).toISOString();
-    const flags = await repo.addIotReadings([
-      { rigCode: "KD-01", ts: t1, lat: 21.031, lon: 105.81, depth: 5, status: "down" },
-      { rigCode: "KD-01", ts: t1, lat: 21.5, lon: 105.5, depth: 9, status: "drilling" },
-    ]);
-    expect(flags).toEqual([true, false]);
-    await repo.addIotReadings([{ rigCode: "KD-01", ts: t0, lat: 20, lon: 104, status: "offline" }]);
-    const rig = (await repo.getSnapshot()).rigs.find((r) => r.code === "KD-01")!;
-    expect(rig.status).toBe("down");
-    expect(rig.lastLat).toBeCloseTo(21.031, 5);
-  });
-
-  it("login failures + session revocation + dry-run report do not mark the day sent", async () => {
-    await repo.recordLoginFailure("k1", NOW.toISOString());
-    await repo.recordLoginFailure("k1", NOW.toISOString());
-    expect(await repo.countLoginFailures("k1", new Date(NOW.getTime() - 60_000).toISOString())).toBe(2);
-    await repo.revokeSession("jti-abcdefghijklmnop", new Date(NOW.getTime() + 3600_000).toISOString());
-    expect(await repo.isSessionRevoked("jti-abcdefghijklmnop")).toBe(true);
-    expect(await repo.isSessionRevoked("jti-other")).toBe(false);
-    const rec = { id: crypto.randomUUID(), date: ASOF, createdAt: NOW.toISOString(), recipients: ["a@b"], provider: "dryrun", isTest: false };
-    await repo.addDailyReport({ ...rec, status: "dry_run" });
-    expect(await repo.wasReportSent(ASOF)).toBe(false);
-    await repo.addDailyReport({ ...rec, id: crypto.randomUUID(), status: "sent", provider: "resend" });
-    expect(await repo.wasReportSent(ASOF)).toBe(true);
-    expect((await repo.listDailyReports()).length).toBe(2);
+  it("monitor status: not applied => reads degrade, writes => MigrationPendingError (503)", async () => {
+    const s = await monitorStatusFor(pool(P!));
+    expect(s.applied).toBe(false);
+    expect(s.missingTables).toHaveLength(MONITOR_TABLES.length);
+    expect(() => assertMonitorApplied(s)).toThrow(expect.objectContaining({ name: "MigrationPendingError" }));
   });
 });
 
-describe.skipIf(!process.env.TEST_DATABASE_URL_NO0004)("PostgresRepository on a DB without 0004", () => {
+describe.skipIf(!S)("PROD AFTER M0: auth-only drill + 0006", () => {
+  it("login still works and monitor is reported applied", async () => {
+    const u = testUser();
+    vi.stubEnv("DATA_SOURCE", "postgres");
+    vi.stubEnv("DATABASE_URL", S!);
+    vi.stubEnv("SESSION_SECRET", "s".repeat(40));
+    vi.stubEnv("DEMO_USERS_JSON", u.json);
+    const { POST } = await import("@/app/api/auth/login/route");
+    expect((await POST(loginReq(u.email, u.password))).status).toBe(200);
+    const { checkDb } = await import("@/lib/data/dbcheck");
+    expect(await checkDb()).toMatchObject({ dbOk: true, migration0004: true, migrationMonitor: true, monitorTables: 12 });
+    const s = await monitorStatusFor(pool(S!));
+    expect(s).toMatchObject({ applied: true, instrumentTypes: 9 });
+  });
+});
+
+describe.skipIf(!A)("schema monitor (0006) as drill_app", () => {
+  it("drill_app can write a full chain; constraints, uniqueness and cascades hold", async () => {
+    const db = pool(A!);
+    const code = `IT-${randomBytes(4).toString("hex")}`;
+    const p = (await db.query(`insert into monitor.project (code, name, created_by) values ($1, 'Integration', 'it@x') returning id`, [code])).rows[0].id;
+    const inst = (await db.query(`insert into monitor.instrument (project_id, type_code, code, created_by) values ($1, 'inclinometer', 'INC-01', 'it@x') returning id`, [p])).rows[0].id;
+    await expect(db.query(`insert into monitor.instrument (project_id, type_code, code) values ($1, 'inclinometer', 'INC-01')`, [p])).rejects.toMatchObject({ code: "23505" });
+    await expect(db.query(`insert into monitor.instrument (project_id, type_code, code) values ($1, 'no_such_type', 'X')`, [p])).rejects.toMatchObject({ code: "23503" });
+    await db.query(`insert into monitor.threshold_set (project_id, type_code, quantity, unit, level1, level2, level3, valid_from) values ($1, 'inclinometer', 'max_disp', 'mm', 70, 100, 140, '2026-04-22')`, [p]);
+    await expect(db.query(`insert into monitor.threshold_set (project_id, type_code, quantity, unit, level1, level2, level3, valid_from) values ($1, 'inclinometer', 'max_disp', 'mm', 100, 70, 140, '2026-04-22')`, [p])).rejects.toMatchObject({ code: "23514" });
+    await expect(db.query(`insert into monitor.threshold_set (project_id, type_code, quantity, unit, level1, valid_from, valid_to) values ($1, 'inclinometer', 'max_disp', 'mm', 1, '2026-05-01', '2026-04-01')`, [p])).rejects.toMatchObject({ code: "23514" });
+    const cyc = (await db.query(`insert into monitor.survey_cycle (project_id, type_code, cycle_no, label, surveyed_at, is_baseline) values ($1, 'inclinometer', 1, 'CK1', '2026-04-22T08:00:00+07:00', true) returning id`, [p])).rows[0].id;
+    await db.query(`insert into monitor.reading (cycle_id, instrument_id, quantity, depth_m, direction, value, unit) values ($1, $2, 'disp_a', 0.5, 'A', 1.25, 'mm'), ($1, $2, 'disp_a', 1.0, 'A', 1.10, 'mm')`, [cyc, inst]);
+    await expect(db.query(`insert into monitor.reading (cycle_id, instrument_id, quantity, depth_m, direction, value, unit) values ($1, $2, 'disp_a', 0.5, 'A', 9, 'mm')`, [cyc, inst])).rejects.toMatchObject({ code: "23505" });
+    await expect(db.query(`insert into monitor.reading (cycle_id, instrument_id, quantity, unit, status) values ($1, $2, 'x', 'm', 'ok')`, [cyc, inst])).rejects.toMatchObject({ code: "23514" });
+    await db.query(`insert into monitor.reading (cycle_id, instrument_id, quantity, unit, status, raw_text) values ($1, $2, 'x', 'm', 'obstructed', 'Vướng đường công vụ')`, [cyc, inst]);
+    await db.query(`insert into monitor.alert_event (project_id, instrument_id, cycle_id, level, quantity, value, unit, dedupe_key) values ($1, $2, $3, 1, 'max_disp', 75, 'mm', 'k1')`, [p, inst, cyc]);
+    await expect(db.query(`insert into monitor.alert_event (project_id, level, quantity, unit, dedupe_key) values ($1, 2, 'max_disp', 'mm', 'k1')`, [p])).rejects.toMatchObject({ code: "23505" });
+    await db.query(`update monitor.alert_event set status = 'resolved' where project_id = $1`, [p]);
+    await db.query(`insert into monitor.alert_event (project_id, level, quantity, unit, dedupe_key) values ($1, 2, 'max_disp', 'mm', 'k1')`, [p]);
+    await expect(db.query(`insert into monitor.import_batch (project_id, filename, size_bytes, sha256, created_by) values ($1, 'a.xlsx', 4194305, $2, 'it@x')`, [p, "a".repeat(64)])).rejects.toMatchObject({ code: "23514" });
+    await db.query(`delete from monitor.project where id = $1`, [p]);
+    const left = await db.query(`select (select count(*) from monitor.instrument where project_id = $1) + (select count(*) from monitor.reading where instrument_id = $2) as n`, [p, inst]);
+    expect(Number(left.rows[0].n)).toBe(0);
+  });
+
+  it("auth store live on the full DB", async () => {
+    const store = new PostgresAuthStore(pool(A!));
+    const k = `k-${randomBytes(6).toString("hex")}`;
+    await store.recordLoginFailure(k, new Date().toISOString());
+    await store.recordLoginFailure(k, new Date().toISOString());
+    expect(await store.countLoginFailures(k, new Date(Date.now() - 60_000).toISOString())).toBe(2);
+  });
+});
+
+describe.skipIf(!C)("0006 alone (no schema drill)", () => {
+  it("monitor applied; auth store degrades (limiter off) instead of 500", async () => {
+    expect((await monitorStatusFor(pool(C!))).applied).toBe(true);
+    const store = new PostgresAuthStore(pool(C!));
+    expect(await store.countLoginFailures("k", new Date(0).toISOString())).toBe(0);
+    expect(store.missing0004).toBe(true);
+  });
+});
+
+describe.skipIf(!N)("DB without 0004 (auth tables missing)", () => {
   it("login limiter / revocation degrade (no 500) and flag missing0004", async () => {
-    const repo = PostgresRepository.create({ connectionString: process.env.TEST_DATABASE_URL_NO0004!, ssl: false });
-    expect(await repo.countLoginFailures("k", new Date(0).toISOString())).toBe(0);
-    await repo.recordLoginFailure("k", new Date().toISOString());
-    expect(await repo.isSessionRevoked("j")).toBe(false);
-    expect(repo.missing0004).toBe(true);
-    await repo.close();
+    const store = new PostgresAuthStore(pool(N!));
+    expect(await store.countLoginFailures("k", new Date(0).toISOString())).toBe(0);
+    await store.recordLoginFailure("k", new Date().toISOString());
+    expect(await store.isSessionRevoked("j")).toBe(false);
+    expect(store.missing0004).toBe(true);
   });
 });

@@ -3,30 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const LINKS = [
-  { href: "/dashboard", label: "Tổng quan" },
-  { href: "/map", label: "Bản đồ" },
-  { href: "/rigs", label: "Máy khoan" },
-  { href: "/boreholes", label: "Hố khoan" },
-  { href: "/alerts", label: "Cảnh báo" },
-  { href: "/reports", label: "Báo cáo ngày" },
-  { href: "/import", label: "Nhập Excel" },
-];
+/** M0: only the home placeholder. Monitoring screens come back in M1. */
+const LINKS = [{ href: "/", label: "Trang chủ" }];
 
-export default function NavLinks({ alertCount }: { alertCount: number }) {
+export default function NavLinks() {
   const path = usePathname();
   return (
     <nav className="flex flex-wrap gap-1">
       {LINKS.map((l) => {
-        const active = path === l.href || path.startsWith(`${l.href}/`);
+        const active = l.href === "/" ? path === "/" : path === l.href || path.startsWith(`${l.href}/`);
         return (
-          <Link
-            key={l.href}
-            href={l.href}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium ${active ? "bg-sky-600/20 text-sky-300" : "text-muted hover:text-fg"}`}
-          >
+          <Link key={l.href} href={l.href} className={`rounded-md px-3 py-1.5 text-sm font-medium ${active ? "bg-sky-600/20 text-sky-300" : "text-muted hover:text-fg"}`}>
             {l.label}
-            {l.href === "/alerts" && alertCount > 0 ? <span className="ml-1.5 rounded-full bg-red-600 px-1.5 text-[11px] text-white">{alertCount}</span> : null}
           </Link>
         );
       })}

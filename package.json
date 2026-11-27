@@ -8,24 +8,17 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run",
-    "samples": "tsx --tsconfig tsconfig.json scripts/gen-samples.ts",
-    "check:fixtures": "tsx --tsconfig tsconfig.json scripts/check-fixtures.ts",
-    "simulate": "tsx --tsconfig tsconfig.json scripts/simulate-iot.ts"
+    "test": "vitest run"
   },
   "dependencies": {
-    "echarts": "^6.1.0",
     "exceljs": "^4.4.0",
-    "maplibre-gl": "^5.24.1",
     "next": "16.4.6",
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "server-only": "^0.0.1",
-    "zod": "^4.6.7"
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.4",
     "@types/pg": "^8.23.1",
@@ -34,7 +27,6 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
-    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
