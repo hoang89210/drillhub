@@ -537,3 +537,4 @@ Sau mỗi việc: cập nhật mục 8 (nhật ký) của file này.
 | 27/11 17:22 | Sa xóa 14 bảng khoan trên production sau backup; đăng nhập production 503 |
 | 27/11 17:29 | Thọ mở PR #5 (M0) |
 | 27/11 (tối) | Viết `PLAN_TONG_THE.md` và `PHAN_TICH_DU_LIEU.md` (đọc công thức 12 sheet, thiết kế lại data model 4 lớp, đối chiếu 0006); `plan.md` thành con trỏ |
+| 27/11 (M1 T2) | Nhánh `feat/t2-calc-engine`: engine tính thuần (`src/lib/monitor/calc/`) cho Δ theo điểm, vector, lún + tốc độ + tổng hợp chu kỳ, nghiêng, nước, nứt, cực trị INC; fixture synthetic và 42 test xanh. Không dùng số khách, không tự bịa mẫu số 120000. |

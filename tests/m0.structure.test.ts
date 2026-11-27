@@ -37,10 +37,9 @@ describe("M0: drilling module removed", () => {
   });
 });
 
-describe("M0: no monitor-specific code in this PR (schema draft lives on feat/monitor-schema-draft)", () => {
-  it("no 0006 migration, no src/lib/monitor, no monitor flags in health/db", () => {
+describe("M0 to M1 T2: pure calc engine may live here, drilling must not", () => {
+  it("no schema migration in this PR, no monitor flags in health/db", () => {
     expect(existsSync(path.join(root, "supabase/migrations/0006_monitor_schema.sql"))).toBe(false);
-    expect(existsSync(path.join(root, "src/lib/monitor"))).toBe(false);
     expect(read("src/lib/data/dbcheck.ts")).not.toMatch(/monitor/i);
     expect(read("src/lib/http.ts")).not.toMatch(/MIGRATION_PENDING/);
   });
