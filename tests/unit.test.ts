@@ -41,7 +41,10 @@ describe("auth", () => {
     const t = signSession({ sub: "a@demo", role: "manager", exp: Math.floor(Date.now() / 1000) + 60 }, "s".repeat(32));
     expect(verifySession(t, "s".repeat(32))?.role).toBe("manager");
     expect(verifySession(t, "x".repeat(32))).toBeNull();
-    expect(verifySession(t.replace(/.$/, "A"), "s".repeat(32))).toBeNull();
+    // Tamper a signature char in the middle (the last base64url char can carry only padding bits).
+    const i = t.lastIndexOf(".") + 5;
+    const tampered = t.slice(0, i) + (t[i] === "A" ? "B" : "A") + t.slice(i + 1);
+    expect(verifySession(tampered, "s".repeat(32))).toBeNull();
     const expired = signSession({ sub: "a", role: "admin", exp: 1 }, "s".repeat(32));
     expect(verifySession(expired, "s".repeat(32))).toBeNull();
   });
