@@ -159,3 +159,70 @@ describe.skipIf(!process.env.TEST_DATABASE_URL_NO0004)("PostgresRepository on a 
     await repo.close();
   });
 });
+
+describe.skipIf(!URL_)("PostgresRepository — admin data sources (0005)", () => {
+  it("device config, device keys (hash only), mapping profiles, stored import file", async () => {
+    const { generateDeviceKey } = await import("@/lib/ingest/deviceKeys");
+    const repo = PostgresRepository.create({ connectionString: URL_!, ssl: false });
+    if (!(await repo.hasProject())) await repo.seedProject(generateSnapshot({ asOf: ASOF, now: NOW }), { onlyIfEmpty: true });
+    expect(await repo.hasDataSourceTables()).toBe(true);
+    await repo.saveIotDevice({ deviceId: "DEV-T1", kind: "gateway", label: "gw", silenceMinutes: 7, fieldMap: { depth_m: { source: "d_ft", unit: "ft" } }, updatedBy: "admin@demo" });
+    await repo.saveIotDevice({ deviceId: "DEV-T1", kind: "gateway", label: "gw2", silenceMinutes: 9, fieldMap: {}, updatedBy: "admin@demo" });
+    const devs = await repo.listIotDevices();
+    expect(devs.filter((d) => d.deviceId === "DEV-T1")).toEqual([expect.objectContaining({ label: "gw2", silenceMinutes: 9, kind: "gateway" })]);
+    expect((await repo.getSnapshot()).iotDevices?.some((d) => d.deviceId === "DEV-T1")).toBe(true);
+
+    const k = generateDeviceKey();
+    const id = crypto.randomUUID();
+    await repo.createIotKey({ id, deviceId: "DEV-T1", prefix: k.prefix, createdAt: new Date().toISOString(), createdBy: "admin@demo" }, k.hash);
+    const pool = (repo as unknown as { pool: import("pg").Pool }).pool;
+    const stored = await pool.query("select * from drill.iot_api_key where id = $1", [id]);
+    expect(JSON.stringify(stored.rows)).not.toContain(k.key);
+    expect(stored.rows[0].key_hash).toBe(k.hash);
+    expect((await repo.findIotKeyByHash(k.hash))?.deviceId).toBe("DEV-T1");
+    await repo.touchIotKey(id, new Date().toISOString());
+    expect((await repo.listIotKeys()).find((x) => x.id === id)?.lastUsedAt).toBeTruthy();
+    expect(await repo.revokeIotKey(id, "admin@demo", new Date().toISOString())).toBe(1);
+    expect(await repo.findIotKeyByHash(k.hash)).toBeNull();
+
+    const p = await repo.saveMappingProfile({ id: crypto.randomUUID(), name: "NT A", mapping: { sheets: { rigs: "May" } }, createdBy: "admin@demo", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+    const p2 = await repo.saveMappingProfile({ id: crypto.randomUUID(), name: "NT A", mapping: { sheets: { rigs: "May2" } }, createdBy: "admin@demo", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+    expect(p2.id).toBe(p.id);
+    expect((await repo.listMappingProfiles()).find((x) => x.id === p.id)?.mapping).toEqual({ sheets: { rigs: "May2" } });
+    expect(await repo.deleteMappingProfile(p.id)).toBe(1);
+
+    const batchId = crypto.randomUUID();
+    await repo.importBatch({ rigs: [], boreholes: [], sessions: [], soilLayers: [], sptTests: [], coreRuns: [] }, { id: batchId, filename: "tệp.xlsx", createdAt: new Date().toISOString(), uploadedBy: "admin@demo", rowsTotal: 0, rowsOk: 0, rowsError: 0, errors: [] });
+    const bytes = new Uint8Array([80, 75, 3, 4, 0, 255]);
+    await repo.saveImportFile(batchId, { filename: "tệp.xlsx", contentType: "application/x", sizeBytes: bytes.byteLength, sha256: "a".repeat(64), bytes });
+    expect(Array.from((await repo.getImportFile(batchId))!.bytes)).toEqual(Array.from(bytes));
+    expect((await repo.listImportBatches()).find((b) => b.id === batchId)).toMatchObject({ hasFile: true, uploadedBy: "admin@demo" });
+    await repo.close();
+  });
+});
+
+describe.skipIf(!process.env.TEST_DATABASE_URL_NO0005)("PostgresRepository on a DB without 0005", () => {
+  it("reads degrade to defaults, writes throw MigrationPendingError (HTTP 503), ingest key lookup = null", async () => {
+    const repo = PostgresRepository.create({ connectionString: process.env.TEST_DATABASE_URL_NO0005!, ssl: false });
+    if (!(await repo.hasProject())) await repo.seedProject(generateSnapshot({ asOf: ASOF, now: NOW }), { onlyIfEmpty: true });
+    expect(await repo.hasDataSourceTables()).toBe(false);
+    expect(await repo.listIotDevices()).toEqual([]);
+    expect(await repo.listIotKeys()).toEqual([]);
+    expect(await repo.listMappingProfiles()).toEqual([]);
+    expect(await repo.findIotKeyByHash("0".repeat(64))).toBeNull();
+    expect(await repo.getImportFile(crypto.randomUUID())).toBeNull();
+    expect((await repo.getSnapshot()).iotDevices).toEqual([]);
+    expect((await repo.listImportBatches()).every((b) => b.hasFile === false)).toBe(true);
+    await expect(repo.saveIotDevice({ deviceId: "X", kind: "device", silenceMinutes: 15, fieldMap: {} })).rejects.toMatchObject({ name: "MigrationPendingError" });
+    await expect(repo.createIotKey({ id: crypto.randomUUID(), deviceId: "X", prefix: "dhk_0", createdAt: new Date().toISOString(), createdBy: "a" }, "0".repeat(64))).rejects.toMatchObject({ name: "MigrationPendingError" });
+    expect(repo.missing0005).toBe(true);
+    const { safe } = await import("@/lib/http");
+    const res = await safe(async () => {
+      await repo.saveMappingProfile({ id: crypto.randomUUID(), name: "x", mapping: {}, createdBy: "a", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" });
+      return new Response("unreachable");
+    })();
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe("MIGRATION_PENDING");
+    await repo.close();
+  });
+});

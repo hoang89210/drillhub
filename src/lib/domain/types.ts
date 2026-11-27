@@ -192,4 +192,72 @@ export interface DataSnapshot {
   sptTests: SptTest[];
   coreRuns: CoreRun[];
   iot: IotReading[];
+  /** Per-device IoT config (0005). Missing/empty => defaults (silence = rule minutes, identity mapping). */
+  iotDevices?: IotDeviceConfig[];
+}
+
+// ---- Admin: data sources (migration 0005) ----
+
+/** System IoT fields a vendor payload can be mapped onto (DECISIONS #8 names). */
+export type IotField = "depth_m" | "rop_m_h" | "torque_knm" | "pressure_bar" | "rpm" | "lat" | "lon" | "status" | "ts";
+
+export interface IotFieldMapEntry {
+  /** Field name in the vendor's reading object (e.g. "Depth", "bit_depth_ft"). */
+  source: string;
+  /** Unit the vendor sends; converted to the system unit on ingest. */
+  unit: string;
+}
+
+/** Per-device configuration (drill.iot_device). The rig link itself stays on drill.rig.iot_device_id. */
+export interface IotDeviceConfig {
+  deviceId: string;
+  label?: string;
+  kind: "device" | "gateway";
+  /** IoT-silence threshold for this device (minutes). Default = the iot_silence rule (15). */
+  silenceMinutes: number;
+  fieldMap: Partial<Record<IotField, IotFieldMapEntry>>;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+/** A per-device ingest API key. Only the hash is stored; the plaintext is shown once at creation. */
+export interface IotApiKeyRecord {
+  id: string;
+  deviceId: string;
+  /** Non-secret prefix shown in lists (e.g. "dhk_ab12cd34"). */
+  prefix: string;
+  label?: string;
+  createdAt: string;
+  createdBy: string;
+  revokedAt?: string;
+  revokedBy?: string;
+  lastUsedAt?: string;
+}
+
+export type ImportSheetKey = "rigs" | "boreholes" | "sessions" | "soil" | "spt" | "core";
+
+/**
+ * Excel column mapping: which worksheet feeds which system sheet, and which source header feeds
+ * which system column (keys = template column keys, e.g. "code", "designDepth").
+ */
+export interface ImportMapping {
+  sheets?: Partial<Record<ImportSheetKey, string>>;
+  columns?: Partial<Record<ImportSheetKey, Record<string, string>>>;
+}
+
+export interface ImportMappingProfile {
+  id: string;
+  name: string;
+  mapping: ImportMapping;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoredImportFile {
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string;
+  bytes: Uint8Array;
 }

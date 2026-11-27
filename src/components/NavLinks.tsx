@@ -13,11 +13,12 @@ const LINKS = [
   { href: "/import", label: "Nhập Excel" },
 ];
 
-export default function NavLinks({ alertCount }: { alertCount: number }) {
+export default function NavLinks({ alertCount, isAdmin = false }: { alertCount: number; isAdmin?: boolean }) {
   const path = usePathname();
+  const links = isAdmin ? [...LINKS, { href: "/admin/data-sources", label: "Nguồn dữ liệu" }] : LINKS;
   return (
     <nav className="flex flex-wrap gap-1">
-      {LINKS.map((l) => {
+      {links.map((l) => {
         const active = path === l.href || path.startsWith(`${l.href}/`);
         return (
           <Link

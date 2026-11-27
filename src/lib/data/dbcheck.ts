@@ -13,6 +13,8 @@ export interface DbCheck {
   postgis?: string | null;
   /** 0004 applied? (login_attempt + revoked_session exist) — false => limiter/logout revocation disabled. */
   migration0004?: boolean;
+  /** 0005 applied? (admin data-source tables) — false => device keys / mapping profiles / stored files disabled. */
+  migration0005?: boolean;
   latencyMs?: number;
   /** Sanitized: SQLSTATE / Node error code / "timeout" / "not_configured" — never the URL or password. */
   errorCode?: string;
@@ -64,11 +66,13 @@ export async function checkDb(): Promise<DbCheck> {
         `select 1 as one, current_user as u, current_setting('search_path') as sp,
                 (select count(*)::int from pg_catalog.pg_tables where schemaname = $1) as n,
                 (select extversion from pg_catalog.pg_extension where extname = 'postgis') as postgis,
-                (to_regclass($1 || '.login_attempt') is not null and to_regclass($1 || '.revoked_session') is not null) as m4`,
+                (to_regclass($1 || '.login_attempt') is not null and to_regclass($1 || '.revoked_session') is not null) as m4,
+                (to_regclass($1 || '.iot_device') is not null and to_regclass($1 || '.iot_api_key') is not null
+                  and to_regclass($1 || '.import_mapping_profile') is not null and to_regclass($1 || '.import_file') is not null) as m5`,
         [schema],
       );
       const row = r.rows[0];
-      v = { ...base, dbOk: row.one === 1, configured: true, currentUser: row.u, searchPath: row.sp, schemaTables: row.n, postgis: row.postgis, migration0004: row.m4, latencyMs: Date.now() - t0 };
+      v = { ...base, dbOk: row.one === 1, configured: true, currentUser: row.u, searchPath: row.sp, schemaTables: row.n, postgis: row.postgis, migration0004: row.m4, migration0005: row.m5, latencyMs: Date.now() - t0 };
     } catch (e) {
       const c = code(e);
       v = { ...base, dbOk: false, configured: true, latencyMs: Date.now() - t0, errorCode: c, errorHint: HINTS[c] };

@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 {snap.project.code} · {snap.project.name}
               </div>
             </div>
-            <NavLinks alertCount={open} />
+            <NavLinks alertCount={open} isAdmin={session.role === "admin"} />
           </div>
           <div className="flex items-center gap-3 text-xs text-muted">
             <span>

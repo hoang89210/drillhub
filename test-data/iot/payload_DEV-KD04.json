@@ -1,0 +1,137 @@
+{
+  "device_id": "DEV-KD04",
+  "readings": [
+    {
+      "ts": "2026-11-27T05:40:00.000Z",
+      "lat": 21.000845,
+      "lon": 105.607592,
+      "depth_m": 0,
+      "rop_m_h": 0.31,
+      "torque_knm": 2.2,
+      "pressure_bar": 39.6,
+      "rpm": 189,
+      "status": "drilling"
+    },
+    {
+      "ts": "2026-11-27T05:50:00.000Z",
+      "lat": 21.000862,
+      "lon": 105.607588,
+      "depth_m": 0,
+      "rop_m_h": 0.54,
+      "torque_knm": 2.9,
+      "pressure_bar": 36.6,
+      "rpm": 189,
+      "status": "drilling"
+    },
+    {
+      "ts": "2026-11-27T06:00:00.000Z",
+      "lat": 21.000847,
+      "lon": 105.607587,
+      "depth_m": 0,
+      "rop_m_h": 0.88,
+      "torque_knm": 1.77,
+      "pressure_bar": 23.4,
+      "rpm": 360,
+      "status": "drilling"
+    },
+    {
+      "ts": "2026-11-27T06:10:00.000Z",
+      "lat": 21.000842,
+      "lon": 105.607602,
+      "depth_m": 0,
+      "rop_m_h": 0.86,
+      "torque_knm": 1.94,
+      "pressure_bar": 24.7,
+      "rpm": 358,
+      "status": "drilling"
+    },
+    {
+      "ts": "2026-11-27T06:20:00.000Z",
+      "lat": 21.000875,
+      "lon": 105.607583,
+      "depth_m": 0,
+      "rop_m_h": 0.37,
+      "torque_knm": 3.28,
+      "pressure_bar": 44.4,
+      "rpm": 179,
+      "status": "drilling"
+    },
+    {
+      "ts": "2026-11-27T06:30:00.000Z",
+      "lat": 21.000848,
+      "lon": 105.607599,
+      "depth_m": 0,
+      "rop_m_h": 0.83,
+      "torque_knm": 2.55,
+      "pressure_bar": 21.5,
+      "rpm": 241,
+      "status": "drilling"
+    },
+    {
+      "ts": "2026-11-27T06:40:00.000Z",
+      "lat": 21.000871,
+      "lon": 105.607586,
+      "depth_m": 0,
+      "rop_m_h": 0.39,
+      "torque_knm": 2.2,
+      "pressure_bar": 22.7,
+      "rpm": 263,
+      "status": "drilling"
+    },
+    {
+      "ts": "2026-11-27T06:50:00.000Z",
+      "lat": 21.000837,
+      "lon": 105.607595,
+      "depth_m": 0,
+      "rop_m_h": 0.73,
+      "torque_knm": 1.81,
+      "pressure_bar": 41.5,
+      "rpm": 372,
+      "status": "drilling"
+    },
+    {
+      "ts": "2026-11-27T07:00:00.000Z",
+      "lat": 21.000866,
+      "lon": 105.607589,
+      "depth_m": 0,
+      "rop_m_h": 0.98,
+      "torque_knm": 2.85,
+      "pressure_bar": 29.7,
+      "rpm": 171,
+      "status": "drilling"
+    },
+    {
+      "ts": "2026-11-27T07:10:00.000Z",
+      "lat": 21.000871,
+      "lon": 105.607578,
+      "depth_m": 0,
+      "rop_m_h": 0.55,
+      "torque_knm": 3.59,
+      "pressure_bar": 40.7,
+      "rpm": 261,
+      "status": "drilling"
+    },
+    {
+      "ts": "2026-11-27T07:20:00.000Z",
+      "lat": 21.00087,
+      "lon": 105.607584,
+      "depth_m": 0,
+      "rop_m_h": 0.79,
+      "torque_knm": 2.62,
+      "pressure_bar": 26,
+      "rpm": 207,
+      "status": "drilling"
+    },
+    {
+      "ts": "2026-11-27T07:30:00.000Z",
+      "lat": 21.000845,
+      "lon": 105.607594,
+      "depth_m": 0,
+      "rop_m_h": 0.71,
+      "torque_knm": 2.82,
+      "pressure_bar": 43,
+      "rpm": 354,
+      "status": "drilling"
+    }
+  ]
+}

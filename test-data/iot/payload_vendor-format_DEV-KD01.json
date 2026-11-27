@@ -1,0 +1,38 @@
+{
+  "device_id": "DEV-KD01",
+  "readings": [
+    {
+      "time": "2026-11-27T09:40:00.000Z",
+      "latitude": 21.021423,
+      "longitude": 105.806718,
+      "bit_depth_ft": 141.4,
+      "rop_ft_h": 3.25,
+      "torque_nm": 3070,
+      "pump_psi": 455.4,
+      "rpm": 163,
+      "state": "drilling"
+    },
+    {
+      "time": "2026-11-27T09:50:00.000Z",
+      "latitude": 21.021446,
+      "longitude": 105.806698,
+      "bit_depth_ft": 141.73,
+      "rop_ft_h": 1.41,
+      "torque_nm": 3550,
+      "pump_psi": 622.2,
+      "rpm": 277,
+      "state": "drilling"
+    },
+    {
+      "time": "2026-11-27T10:00:00.000Z",
+      "latitude": 21.021431,
+      "longitude": 105.806712,
+      "bit_depth_ft": 142.06,
+      "rop_ft_h": 3.54,
+      "torque_nm": 1700,
+      "pump_psi": 432.2,
+      "rpm": 237,
+      "state": "drilling"
+    }
+  ]
+}

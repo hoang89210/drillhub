@@ -1,5 +1,5 @@
 import { DEFAULT_RULES } from "@/lib/alerts/rules";
-import type { AlertEvent, AlertRule, DailyReportRecord, DataSnapshot, IotReading } from "@/lib/domain/types";
+import type { AlertEvent, AlertRule, DailyReportRecord, DataSnapshot, ImportMappingProfile, IotApiKeyRecord, IotDeviceConfig, IotReading, StoredImportFile } from "@/lib/domain/types";
 import { newId } from "@/lib/util/id";
 import {
   type DrillRepository,
@@ -34,7 +34,7 @@ export class MemoryRepository implements DrillRepository {
   }
 
   async getSnapshot(): Promise<DataSnapshot> {
-    return structuredClone(this.snap);
+    return { ...structuredClone(this.snap), iotDevices: structuredClone(this.devices) };
   }
 
   async importBatch(batch: ImportBatch, record: Omit<ImportBatchRecord, "result">): Promise<ImportResult> {
@@ -66,7 +66,7 @@ export class MemoryRepository implements DrillRepository {
       coreRuns: upsert(next.coreRuns, batch.coreRuns, coreKey, (i, p) => ({ ...i, id: p?.id ?? newId() })),
     };
     this.snap = next;
-    this.batches.push({ ...record, result });
+    this.batches.push({ ...record, result, hasFile: false });
     return result;
   }
 
@@ -194,6 +194,78 @@ export class MemoryRepository implements DrillRepository {
 
   async listDailyReports(limit = 50): Promise<DailyReportRecord[]> {
     return [...this.reports].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
+  }
+
+  // ---- admin data sources ----
+  private devices: IotDeviceConfig[] = [];
+  private keys: { rec: IotApiKeyRecord; hash: string }[] = [];
+  private profiles: ImportMappingProfile[] = [];
+  private files = new Map<string, StoredImportFile>();
+
+  async hasDataSourceTables(): Promise<boolean> {
+    return true;
+  }
+
+  async listIotDevices(): Promise<IotDeviceConfig[]> {
+    return structuredClone(this.devices);
+  }
+
+  async saveIotDevice(cfg: IotDeviceConfig): Promise<void> {
+    this.devices = [...this.devices.filter((d) => d.deviceId !== cfg.deviceId), structuredClone(cfg)];
+  }
+
+  async listIotKeys(): Promise<IotApiKeyRecord[]> {
+    return this.keys.map((k) => ({ ...k.rec })).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async createIotKey(rec: IotApiKeyRecord, keyHash: string): Promise<void> {
+    if (this.keys.some((k) => k.hash === keyHash)) throw new Error("duplicate key hash");
+    this.keys.push({ rec: { ...rec }, hash: keyHash });
+  }
+
+  async revokeIotKey(id: string, by: string, at: string): Promise<number> {
+    const k = this.keys.find((x) => x.rec.id === id && !x.rec.revokedAt);
+    if (!k) return 0;
+    Object.assign(k.rec, { revokedAt: at, revokedBy: by });
+    return 1;
+  }
+
+  async findIotKeyByHash(keyHash: string): Promise<IotApiKeyRecord | null> {
+    const k = this.keys.find((x) => x.hash === keyHash && !x.rec.revokedAt);
+    return k ? { ...k.rec } : null;
+  }
+
+  async touchIotKey(id: string, at: string): Promise<void> {
+    const k = this.keys.find((x) => x.rec.id === id);
+    if (k) k.rec.lastUsedAt = at;
+  }
+
+  async listMappingProfiles(): Promise<ImportMappingProfile[]> {
+    return structuredClone(this.profiles).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async saveMappingProfile(p: ImportMappingProfile): Promise<ImportMappingProfile> {
+    const prev = this.profiles.find((x) => x.name === p.name);
+    const saved = prev ? { ...p, id: prev.id, createdAt: prev.createdAt, createdBy: prev.createdBy } : p;
+    this.profiles = [...this.profiles.filter((x) => x.name !== p.name), structuredClone(saved)];
+    return structuredClone(saved);
+  }
+
+  async deleteMappingProfile(id: string): Promise<number> {
+    const n = this.profiles.length;
+    this.profiles = this.profiles.filter((x) => x.id !== id);
+    return n - this.profiles.length;
+  }
+
+  async saveImportFile(batchId: string, file: StoredImportFile): Promise<void> {
+    this.files.set(batchId, { ...file, bytes: new Uint8Array(file.bytes) });
+    const b = this.batches.find((x) => x.id === batchId);
+    if (b) b.hasFile = true;
+  }
+
+  async getImportFile(batchId: string): Promise<StoredImportFile | null> {
+    const f = this.files.get(batchId);
+    return f ? { ...f, bytes: new Uint8Array(f.bytes) } : null;
   }
 }
 

@@ -239,9 +239,12 @@ export function evaluateRule(snap: DataSnapshot, rule: AlertRule, { asOf, now }:
         }));
     }
     case "iot_silence": {
-      const minutes = num(rule, "minutes", 15);
+      const ruleMinutes = num(rule, "minutes", 15);
       const out: Draft[] = [];
       for (const rig of snap.rigs) {
+        // Per-device threshold (admin > Nguồn dữ liệu > IoT, 0005) overrides the rule's N minutes.
+        const dev = rig.iotDeviceId ? snap.iotDevices?.find((d) => d.deviceId === rig.iotDeviceId) : undefined;
+        const minutes = dev && Number.isFinite(dev.silenceMinutes) && dev.silenceMinutes > 0 ? dev.silenceMinutes : ruleMinutes;
         const last = latestReading(snap.iot, rig.code);
         const ageMin = last ? (now.getTime() - Date.parse(last.ts)) / 60_000 : Infinity;
         if (!predicates.iotSilent(ageMin, rig.status, minutes)) continue;

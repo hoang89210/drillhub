@@ -1,0 +1,638 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Khảo sát địa chất tuyến Metro số 5 Văn Cao – Hòa Lạc (DỮ LIỆU GIẢ LẬP) — ranh giới dự án (geofence)",
+        "kind": "project_boundary",
+        "buffer_m": 200,
+        "simulated": true
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              105.82184235617153,
+              21.04179251907619
+            ],
+            [
+              105.81658850731868,
+              21.030280404805122
+            ],
+            [
+              105.8117556568368,
+              21.021682639473028
+            ],
+            [
+              105.80077545032931,
+              21.007301844315823
+            ],
+            [
+              105.78457342367707,
+              21.003180043543907
+            ],
+            [
+              105.75190698880884,
+              20.997626900136275
+            ],
+            [
+              105.70134075286887,
+              20.994909158861333
+            ],
+            [
+              105.643038985803,
+              20.99390990101753
+            ],
+            [
+              105.59064611066268,
+              20.999244156240163
+            ],
+            [
+              105.529831026078,
+              21.009261437724305
+            ],
+            [
+              105.53116897392201,
+              21.016338562275692
+            ],
+            [
+              105.59175388933733,
+              21.006355843759838
+            ],
+            [
+              105.64336101419698,
+              21.001090098982466
+            ],
+            [
+              105.70105924713113,
+              21.002090841138667
+            ],
+            [
+              105.75109301119114,
+              21.004773099863726
+            ],
+            [
+              105.78302657632292,
+              21.01021995645609
+            ],
+            [
+              105.7962245496707,
+              21.01309815568418
+            ],
+            [
+              105.8052443431632,
+              21.02551736052697
+            ],
+            [
+              105.80961149268133,
+              21.03331959519488
+            ],
+            [
+              105.81475764382846,
+              21.04460748092381
+            ],
+            [
+              105.82184235617153,
+              21.04179251907619
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Tuyến Metro số 5 Văn Cao – Hòa Lạc (giả lập)",
+        "kind": "alignment",
+        "simulated": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            105.8183,
+            21.0432
+          ],
+          [
+            105.8131,
+            21.0318
+          ],
+          [
+            105.8085,
+            21.0236
+          ],
+          [
+            105.7985,
+            21.0102
+          ],
+          [
+            105.7838,
+            21.0067
+          ],
+          [
+            105.7515,
+            21.0012
+          ],
+          [
+            105.7012,
+            20.9985
+          ],
+          [
+            105.6432,
+            20.9975
+          ],
+          [
+            105.5912,
+            21.0028
+          ],
+          [
+            105.5305,
+            21.0128
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH01",
+        "chainage": "Km0+538",
+        "design_depth_m": 65
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.815875,
+          21.038785
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH02",
+        "chainage": "Km1+614",
+        "design_depth_m": 55
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.811574,
+          21.030395
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH03",
+        "chainage": "Km2+691",
+        "design_depth_m": 65
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.806712,
+          21.021429
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH04",
+        "chainage": "Km3+767",
+        "design_depth_m": 65
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.800588,
+          21.013849
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH05",
+        "chainage": "Km4+843",
+        "design_depth_m": 65
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.79243,
+          21.009053
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH06",
+        "chainage": "Km5+919",
+        "design_depth_m": 60
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.782492,
+          21.005965
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH07",
+        "chainage": "Km6+995",
+        "design_depth_m": 55
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.772803,
+          21.004911
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH08",
+        "chainage": "Km8+072",
+        "design_depth_m": 60
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.761779,
+          21.003411
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH09",
+        "chainage": "Km9+148",
+        "design_depth_m": 60
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.75257,
+          21.001591
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH10",
+        "chainage": "Km10+224",
+        "design_depth_m": 45
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.74217,
+          21.000304
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH11",
+        "chainage": "Km11+300",
+        "design_depth_m": 40
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.731577,
+          20.999913
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH12",
+        "chainage": "Km12+377",
+        "design_depth_m": 40
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.720825,
+          20.999321
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH13",
+        "chainage": "Km13+453",
+        "design_depth_m": 50
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.710944,
+          20.999519
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH14",
+        "chainage": "Km14+529",
+        "design_depth_m": 45
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.700432,
+          20.998834
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH15",
+        "chainage": "Km15+605",
+        "design_depth_m": 50
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.690336,
+          20.998498
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH16",
+        "chainage": "Km16+681",
+        "design_depth_m": 50
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.679208,
+          20.998271
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH17",
+        "chainage": "Km17+758",
+        "design_depth_m": 45
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.668995,
+          20.998356
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH18",
+        "chainage": "Km18+834",
+        "design_depth_m": 50
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.658529,
+          20.998264
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH19",
+        "chainage": "Km19+910",
+        "design_depth_m": 45
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.647994,
+          20.997071
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH20",
+        "chainage": "Km20+986",
+        "design_depth_m": 40
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.638363,
+          20.997671
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH21",
+        "chainage": "Km22+063",
+        "design_depth_m": 40
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.627514,
+          20.999002
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH22",
+        "chainage": "Km23+139",
+        "design_depth_m": 40
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.61754,
+          21.000359
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH23",
+        "chainage": "Km24+215",
+        "design_depth_m": 35
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.607597,
+          21.000855
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH24",
+        "chainage": "Km25+291",
+        "design_depth_m": 30
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.596855,
+          21.002657
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH25",
+        "chainage": "Km26+367",
+        "design_depth_m": 25
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.586283,
+          21.003214
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH26",
+        "chainage": "Km27+444",
+        "design_depth_m": 35
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.576987,
+          21.004718
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH27",
+        "chainage": "Km28+520",
+        "design_depth_m": 25
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.566388,
+          21.007241
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH28",
+        "chainage": "Km29+596",
+        "design_depth_m": 25
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.555485,
+          21.008203
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH29",
+        "chainage": "Km30+672",
+        "design_depth_m": 30
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.546083,
+          21.010763
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "borehole",
+        "code": "L5-BH30",
+        "chainage": "Km31+749",
+        "design_depth_m": 25
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          105.535684,
+          21.012088
+        ]
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import type { ImportBatch } from "@/lib/data/repository";
 import { coreKey, sessionKey, soilKey, sptKey } from "@/lib/data/repository";
-import type { Borehole, CoreRun, Crs, DrillSession, Rig, RigStatus, Shift, SoilLayer, SptTest } from "@/lib/domain/types";
+import type { Borehole, CoreRun, Crs, DrillSession, ImportMapping, Rig, RigStatus, Shift, SoilLayer, SptTest } from "@/lib/domain/types";
 import { addDays, isIsoDate, todayBangkok } from "@/lib/util/dates";
 import { round } from "@/lib/util/random";
 import { type ColSpec, type SheetSpec, SHEETS, columnKeysFor, headerKey, normLabel, sheetMatches } from "./template";
@@ -24,6 +24,8 @@ export interface ParseContext {
   existingRigCodes: Set<string>;
   existingHoles: Map<string, { designDepth: number }>;
   today?: string;
+  /** Column-mapping step (admin): worksheet per system sheet + source header per system column. */
+  mapping?: ImportMapping;
 }
 
 /**
@@ -79,12 +81,21 @@ export async function parseWorkbook(buffer: ArrayBuffer | Uint8Array, ctx: Parse
 
   // Map visible worksheets to sheet specs.
   const matched = new Map<SheetSpec["key"], ExcelJS.Worksheet>();
+  // Explicit sheet mapping first (admin column-mapping step), then the canonical names.
+  const sheetMap = ctx.mapping?.sheets ?? {};
+  for (const spec of SHEETS) {
+    const want = sheetMap[spec.key];
+    if (!want) continue;
+    const ws = wb.worksheets.find((w) => w.name === want && (!w.state || w.state === "visible"));
+    if (ws && ![...matched.values()].includes(ws)) matched.set(spec.key, ws);
+  }
   for (const ws of wb.worksheets) {
+    if ([...matched.values()].includes(ws)) continue;
     if (ws.state && ws.state !== "visible") {
       result.sheetsIgnored.push(`${ws.name} (ẩn)`);
       continue;
     }
-    const spec = SHEETS.find((s) => sheetMatches(s, ws.name));
+    const spec = SHEETS.find((s) => !sheetMap[s.key] && sheetMatches(s, ws.name));
     if (!spec || matched.has(spec.key)) {
       result.sheetsIgnored.push(ws.name);
       continue;
@@ -108,7 +119,7 @@ export async function parseWorkbook(buffer: ArrayBuffer | Uint8Array, ctx: Parse
   for (const spec of SHEETS) {
     const ws = matched.get(spec.key);
     if (!ws) continue;
-    const header = locateHeader(ws, spec);
+    const header = locateHeader(ws, spec, ctx.mapping?.columns?.[spec.key]);
     if ("error" in header) {
       result.fileErrors.push(header.error);
       continue;
@@ -156,7 +167,13 @@ export async function parseWorkbook(buffer: ArrayBuffer | Uint8Array, ctx: Parse
    * whole file; every duplicate is reported with both Excel row numbers.
    */
   const dupMessages: string[] = [];
+  const firstDupRows = new Set<string>();
   const dupe = (sheet: string, firstRow: number, row: number, what: string, column?: string) => {
+    // QA b18: issues[] lists BOTH rows of each duplicate pair (the first occurrence once).
+    if (!firstDupRows.has(`${sheet}|${firstRow}|${column ?? ""}`)) {
+      firstDupRows.add(`${sheet}|${firstRow}|${column ?? ""}`);
+      issue(sheet, firstRow, `${what} bị trùng khoá ở dòng sau (lần xuất hiện đầu tiên, trùng với dòng ${row}).`, "error", column);
+    }
     issue(sheet, row, `${what} trùng khoá với dòng ${firstRow} (dòng ${firstRow} và ${row}).`, "error", column);
     dupMessages.push(`Sheet "${sheet}": ${what} trùng khoá ở dòng ${firstRow} và dòng ${row}.`);
   };
@@ -443,7 +460,13 @@ export async function parseWorkbook(buffer: ArrayBuffer | Uint8Array, ctx: Parse
   return result;
 }
 
-function locateHeader(ws: ExcelJS.Worksheet, spec: SheetSpec): { row: number; cols: Map<string, number> } | { error: string } {
+function locateHeader(ws: ExcelJS.Worksheet, spec: SheetSpec, override?: Record<string, string>): { row: number; cols: Map<string, number> } | { error: string } {
+  // Mapped columns: source header (trimmed, case-insensitive) -> system column key.
+  const byOverride = new Map<string, string>();
+  for (const [colKey, source] of Object.entries(override ?? {})) {
+    if (source && spec.columns.some((c) => c.key === colKey)) byOverride.set(headerKey(source), colKey);
+  }
+  const overridden = new Set(byOverride.values());
   let best: { row: number; found: string[]; cols: Map<string, number>; dupes: string[] } | null = null;
   const scan = Math.min(HEADER_SCAN_ROWS, ws.rowCount);
   for (let r = 1; r <= scan; r++) {
@@ -457,10 +480,14 @@ function locateHeader(ws: ExcelJS.Worksheet, spec: SheetSpec): { row: number; co
       found.push(label);
       const k1 = headerKey(label);
       const k2 = normLabel(label);
-      const spec2 = spec.columns.find((c) => {
-        const keys = columnKeysFor(c);
-        return keys.has(k1) || keys.has(k2);
-      });
+      const mappedKey = byOverride.get(k1);
+      const spec2 = mappedKey
+        ? spec.columns.find((c) => c.key === mappedKey)
+        : spec.columns.find((c) => {
+            if (overridden.has(c.key)) return false; // this column is explicitly mapped to another header
+            const keys = columnKeysFor(c);
+            return keys.has(k1) || keys.has(k2);
+          });
       if (!spec2) return;
       if (cols.has(spec2.key)) dupes.push(spec2.header);
       else cols.set(spec2.key, colNumber);
@@ -492,7 +519,7 @@ function isBlank(v: unknown): boolean {
 }
 
 /** Plain text of a cell value (rich text, hyperlinks, formulas with result). */
-function cellText(v: unknown): string {
+export function cellText(v: unknown): string {
   if (v == null) return "";
   if (typeof v === "string") return v.trim();
   if (typeof v === "number" || typeof v === "boolean") return String(v);

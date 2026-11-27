@@ -1,0 +1,137 @@
+{
+  "device_id": "DEV-KD03",
+  "readings": [
+    {
+      "ts": "2026-11-27T08:10:00.000Z",
+      "lat": 20.998502,
+      "lon": 105.69034,
+      "depth_m": 47.1,
+      "rop_m_h": 0.79,
+      "torque_knm": 2.65,
+      "pressure_bar": 29.2,
+      "rpm": 164,
+      "status": "idle"
+    },
+    {
+      "ts": "2026-11-27T08:20:00.000Z",
+      "lat": 20.998513,
+      "lon": 105.690343,
+      "depth_m": 47.2,
+      "rop_m_h": 0.82,
+      "torque_knm": 3.91,
+      "pressure_bar": 29.9,
+      "rpm": 175,
+      "status": "idle"
+    },
+    {
+      "ts": "2026-11-27T08:30:00.000Z",
+      "lat": 20.998482,
+      "lon": 105.690353,
+      "depth_m": 47.3,
+      "rop_m_h": 0.38,
+      "torque_knm": 3.38,
+      "pressure_bar": 38.9,
+      "rpm": 220,
+      "status": "idle"
+    },
+    {
+      "ts": "2026-11-27T08:40:00.000Z",
+      "lat": 20.998499,
+      "lon": 105.690331,
+      "depth_m": 47.4,
+      "rop_m_h": 0.99,
+      "torque_knm": 3.52,
+      "pressure_bar": 42.7,
+      "rpm": 358,
+      "status": "idle"
+    },
+    {
+      "ts": "2026-11-27T08:50:00.000Z",
+      "lat": 20.998512,
+      "lon": 105.690333,
+      "depth_m": 47.5,
+      "rop_m_h": 1.03,
+      "torque_knm": 2.82,
+      "pressure_bar": 29.2,
+      "rpm": 254,
+      "status": "idle"
+    },
+    {
+      "ts": "2026-11-27T09:00:00.000Z",
+      "lat": 20.998497,
+      "lon": 105.690329,
+      "depth_m": 47.6,
+      "rop_m_h": 0.66,
+      "torque_knm": 2.05,
+      "pressure_bar": 43.6,
+      "rpm": 347,
+      "status": "idle"
+    },
+    {
+      "ts": "2026-11-27T09:10:00.000Z",
+      "lat": 20.998485,
+      "lon": 105.690343,
+      "depth_m": 47.7,
+      "rop_m_h": 1.07,
+      "torque_knm": 3.7,
+      "pressure_bar": 30,
+      "rpm": 378,
+      "status": "idle"
+    },
+    {
+      "ts": "2026-11-27T09:20:00.000Z",
+      "lat": 20.998505,
+      "lon": 105.690324,
+      "depth_m": 47.9,
+      "rop_m_h": 0.4,
+      "torque_knm": 2.1,
+      "pressure_bar": 36.2,
+      "rpm": 310,
+      "status": "idle"
+    },
+    {
+      "ts": "2026-11-27T09:30:00.000Z",
+      "lat": 20.998494,
+      "lon": 105.690317,
+      "depth_m": 48,
+      "rop_m_h": 0.9,
+      "torque_knm": 3.33,
+      "pressure_bar": 38.7,
+      "rpm": 332,
+      "status": "idle"
+    },
+    {
+      "ts": "2026-11-27T09:40:00.000Z",
+      "lat": 20.998515,
+      "lon": 105.690342,
+      "depth_m": 48.1,
+      "rop_m_h": 0.77,
+      "torque_knm": 3.52,
+      "pressure_bar": 21.1,
+      "rpm": 303,
+      "status": "idle"
+    },
+    {
+      "ts": "2026-11-27T09:50:00.000Z",
+      "lat": 20.998503,
+      "lon": 105.690329,
+      "depth_m": 48.2,
+      "rop_m_h": 0.64,
+      "torque_knm": 3.22,
+      "pressure_bar": 30.6,
+      "rpm": 180,
+      "status": "idle"
+    },
+    {
+      "ts": "2026-11-27T10:00:00.000Z",
+      "lat": 20.998481,
+      "lon": 105.690321,
+      "depth_m": 48.3,
+      "rop_m_h": 0.65,
+      "torque_knm": 3.52,
+      "pressure_bar": 33.7,
+      "rpm": 388,
+      "status": "idle"
+    }
+  ]
+}

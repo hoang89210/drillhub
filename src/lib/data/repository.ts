@@ -6,10 +6,14 @@ import type {
   DailyReportRecord,
   DataSnapshot,
   DrillSession,
+  ImportMappingProfile,
+  IotApiKeyRecord,
+  IotDeviceConfig,
   IotReading,
   Rig,
   SoilLayer,
   SptTest,
+  StoredImportFile,
 } from "@/lib/domain/types";
 
 /** A validated batch of rows ready to be persisted (produced by an ingest adapter). */
@@ -42,6 +46,16 @@ export interface ImportBatchRecord {
   rowsError: number;
   errors: { sheet: string; row: number; column?: string; severity: string; message: string }[];
   result?: ImportResult;
+  /** Original upload kept (0005 drill.import_file) and downloadable from the import history. */
+  hasFile?: boolean;
+}
+
+/** Thrown by a write that needs a migration the DB doesn't have yet -> HTTP 503 MIGRATION_PENDING. */
+export class MigrationPendingError extends Error {
+  constructor(public readonly migration: string) {
+    super(`MIGRATION_PENDING: ${migration}`);
+    this.name = "MigrationPendingError";
+  }
 }
 
 /**
@@ -84,6 +98,24 @@ export interface DrillRepository {
   revokeSession(jti: string, expiresAt: string): Promise<void>;
   isSessionRevoked(jti: string): Promise<boolean>;
   listDailyReports(limit?: number): Promise<DailyReportRecord[]>;
+
+  // ---- Admin data sources (migration 0005). Reads degrade to defaults when 0005 is missing;
+  //      writes throw MigrationPendingError. ----
+  /** true when the 0005 tables exist (always true in memory). */
+  hasDataSourceTables(): Promise<boolean>;
+  listIotDevices(): Promise<IotDeviceConfig[]>;
+  saveIotDevice(cfg: IotDeviceConfig): Promise<void>;
+  listIotKeys(): Promise<IotApiKeyRecord[]>;
+  createIotKey(rec: IotApiKeyRecord, keyHash: string): Promise<void>;
+  revokeIotKey(id: string, by: string, at: string): Promise<number>;
+  /** Active (not revoked) key by hash, or null. Never throws for a missing 0005 (returns null). */
+  findIotKeyByHash(keyHash: string): Promise<IotApiKeyRecord | null>;
+  touchIotKey(id: string, at: string): Promise<void>;
+  listMappingProfiles(): Promise<ImportMappingProfile[]>;
+  saveMappingProfile(p: ImportMappingProfile): Promise<ImportMappingProfile>;
+  deleteMappingProfile(id: string): Promise<number>;
+  saveImportFile(batchId: string, file: StoredImportFile): Promise<void>;
+  getImportFile(batchId: string): Promise<StoredImportFile | null>;
 }
 
 /** Upsert keys (DECISIONS #4). */

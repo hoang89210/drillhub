@@ -10,6 +10,9 @@ import type {
   DailyReportRecord,
   DataSnapshot,
   DrillSession,
+  ImportMappingProfile,
+  IotApiKeyRecord,
+  IotDeviceConfig,
   IotReading,
   LatLon,
   Project,
@@ -18,9 +21,10 @@ import type {
   Severity,
   SoilLayer,
   SptTest,
+  StoredImportFile,
 } from "@/lib/domain/types";
 import { LINE5_ALIGNMENT } from "@/lib/sim/seed";
-import type { DrillRepository, ImportBatch, ImportBatchRecord, ImportResult } from "./repository";
+import { type DrillRepository, type ImportBatch, type ImportBatchRecord, type ImportResult, MigrationPendingError } from "./repository";
 
 /**
  * Postgres adapter for schema `drill` (Supabase, migrations 0001 → 0003). Server-only.
@@ -90,6 +94,8 @@ export class PostgresRepository implements DrillRepository {
   private projectId: string | null = null;
   /** Set when 0004's auth tables are missing (shared DB not migrated yet) — see auth(). */
   missing0004 = false;
+  /** Set when 0005's data-source tables are missing — see ds(). */
+  missing0005 = false;
 
   constructor(
     private readonly pool: Pool,
@@ -190,6 +196,11 @@ export class PostgresRepository implements DrillRepository {
 
   // ---------------------------------------------------------------- reads
   async getSnapshot(): Promise<DataSnapshot> {
+    const [snap, iotDevices] = await Promise.all([this.getSnapshotCore(), this.listIotDevices()]);
+    return { ...snap, iotDevices };
+  }
+
+  private async getSnapshotCore(): Promise<DataSnapshot> {
     const pid = await this.pid();
     const q = (sql: string, params: unknown[] = [pid]) => this.pool.query(sql, params).then((r) => r.rows as Row[]);
     const [proj, rigs, holes, sessions, soil, spt, core, iot] = await Promise.all([
@@ -296,9 +307,9 @@ export class PostgresRepository implements DrillRepository {
     const pid = await this.pid();
     return this.tx(async (c) => {
       const b = await c.query(
-        `insert into ${this.t("import_batch")} (project_id, filename, kind, rows_total, rows_ok, rows_error, errors, uploaded_by, created_at)
-         values ($1,$2,'xlsx',$3,$4,$5,$6,$7,$8) returning id`,
-        [pid, record.filename, record.rowsTotal, record.rowsOk, record.rowsError, JSON.stringify(record.errors.slice(0, 500)), record.uploadedBy, record.createdAt],
+        `insert into ${this.t("import_batch")} (id, project_id, filename, kind, rows_total, rows_ok, rows_error, errors, uploaded_by, created_at)
+         values (coalesce($9::uuid, gen_random_uuid()), $1,$2,'xlsx',$3,$4,$5,$6,$7,$8) returning id`,
+        [pid, record.filename, record.rowsTotal, record.rowsOk, record.rowsError, JSON.stringify(record.errors.slice(0, 500)), record.uploadedBy, record.createdAt, isUuid(record.id) ? record.id : null],
       );
       const batchId = b.rows[0].id as string;
       const result = await this.upsertAll(c, pid, batch, batchId, "excel");
@@ -423,6 +434,15 @@ export class PostgresRepository implements DrillRepository {
       `select id, filename, created_at, uploaded_by, rows_total, rows_ok, rows_error, errors, result from ${this.t("import_batch")} where project_id = $1 order by created_at desc limit $2`,
       [pid, limit],
     );
+    const ids = r.rows.map((b) => b.id as string);
+    const withFile = new Set<string>(
+      ids.length
+        ? await this.ds(
+            () => this.pool.query(`select import_batch_id from ${this.t("import_file")} where import_batch_id = any($1::uuid[])`, [ids]).then((x) => x.rows.map((y) => y.import_batch_id as string)),
+            [] as string[],
+          )
+        : [],
+    );
     return r.rows.map((b) => ({
       id: b.id,
       filename: b.filename,
@@ -433,6 +453,7 @@ export class PostgresRepository implements DrillRepository {
       rowsError: b.rows_error,
       errors: b.errors ?? [],
       result: b.result && Object.keys(b.result).length ? b.result : undefined,
+      hasFile: withFile.has(b.id),
     }));
   }
 
@@ -666,6 +687,187 @@ export class PostgresRepository implements DrillRepository {
       providerMessageId: x.provider_message_id ?? undefined,
     }));
   }
+
+  // ---------------------------------------------------------------- admin data sources (0005)
+  /**
+   * 0005 tables (iot_device, iot_api_key, import_mapping_profile, import_file) may be missing on a DB
+   * that only has 0001–0004: reads return `fallback` (defaults), writes throw MigrationPendingError
+   * (HTTP 503 MIGRATION_PENDING). Any other error still throws. Same pattern as auth() for 0004.
+   */
+  private async ds<T>(fn: () => Promise<T>, fallback: T | typeof WRITE): Promise<T> {
+    try {
+      const out = await fn();
+      this.missing0005 = false;
+      return out;
+    } catch (e) {
+      if ((e as { code?: string })?.code !== "42P01") throw e;
+      if (!this.missing0005) console.warn("[db] migration 0005 not applied: admin data sources (device keys, mapping profiles, stored files) disabled");
+      this.missing0005 = true;
+      if (fallback === WRITE) throw new MigrationPendingError("0005");
+      return fallback as T;
+    }
+  }
+
+  async hasDataSourceTables(): Promise<boolean> {
+    const r = await this.pool.query(
+      `select to_regclass($1) is not null and to_regclass($2) is not null and to_regclass($3) is not null and to_regclass($4) is not null as ok`,
+      [this.t("iot_device"), this.t("iot_api_key"), this.t("import_mapping_profile"), this.t("import_file")],
+    );
+    this.missing0005 = !r.rows[0].ok;
+    return !!r.rows[0].ok;
+  }
+
+  async listIotDevices(): Promise<IotDeviceConfig[]> {
+    const pid = await this.pid();
+    return this.ds(async (): Promise<IotDeviceConfig[]> => {
+      const r = await this.pool.query(
+        `select device_id, label, kind, silence_minutes, field_map, updated_at, updated_by from ${this.t("iot_device")} where project_id = $1 order by device_id`,
+        [pid],
+      );
+      return r.rows.map((x) => ({
+        deviceId: x.device_id,
+        label: x.label ?? undefined,
+        kind: x.kind,
+        silenceMinutes: x.silence_minutes,
+        fieldMap: x.field_map ?? {},
+        updatedAt: iso(x.updated_at),
+        updatedBy: x.updated_by ?? undefined,
+      }));
+    }, [] as IotDeviceConfig[]);
+  }
+
+  async saveIotDevice(cfg: IotDeviceConfig): Promise<void> {
+    const pid = await this.pid();
+    await this.ds(async () => {
+      await this.pool.query(
+        `insert into ${this.t("iot_device")} (project_id, device_id, label, kind, silence_minutes, field_map, updated_by, updated_at)
+         values ($1,$2,$3,$4,$5,$6,$7, now())
+         on conflict (project_id, device_id) do update set label = excluded.label, kind = excluded.kind, silence_minutes = excluded.silence_minutes,
+           field_map = excluded.field_map, updated_by = excluded.updated_by, updated_at = now()`,
+        [pid, cfg.deviceId, cfg.label ?? null, cfg.kind, cfg.silenceMinutes, JSON.stringify(cfg.fieldMap ?? {}), cfg.updatedBy ?? null],
+      );
+    }, WRITE);
+  }
+
+  async listIotKeys(): Promise<IotApiKeyRecord[]> {
+    const pid = await this.pid();
+    return this.ds(async () => {
+      const r = await this.pool.query(
+        `select id, device_id, key_prefix, label, created_at, created_by, revoked_at, revoked_by, last_used_at from ${this.t("iot_api_key")} where project_id = $1 order by created_at desc`,
+        [pid],
+      );
+      return r.rows.map(keyRow);
+    }, [] as IotApiKeyRecord[]);
+  }
+
+  async createIotKey(rec: IotApiKeyRecord, keyHash: string): Promise<void> {
+    const pid = await this.pid();
+    await this.ds(async () => {
+      await this.pool.query(
+        `insert into ${this.t("iot_api_key")} (id, project_id, device_id, key_prefix, key_hash, label, created_by, created_at) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [rec.id, pid, rec.deviceId, rec.prefix, keyHash, rec.label ?? null, rec.createdBy, rec.createdAt],
+      );
+    }, WRITE);
+  }
+
+  async revokeIotKey(id: string, by: string, at: string): Promise<number> {
+    if (!isUuid(id)) return 0;
+    const pid = await this.pid();
+    return this.ds(async () => {
+      const r = await this.pool.query(`update ${this.t("iot_api_key")} set revoked_at = $3, revoked_by = $4 where id = $1 and project_id = $2 and revoked_at is null`, [id, pid, at, by]);
+      return r.rowCount ?? 0;
+    }, WRITE);
+  }
+
+  async findIotKeyByHash(keyHash: string): Promise<IotApiKeyRecord | null> {
+    const pid = await this.pid();
+    return this.ds(async () => {
+      const r = await this.pool.query(
+        `select id, device_id, key_prefix, label, created_at, created_by, revoked_at, revoked_by, last_used_at from ${this.t("iot_api_key")}
+          where key_hash = $1 and project_id = $2 and revoked_at is null`,
+        [keyHash, pid],
+      );
+      return r.rows.length ? keyRow(r.rows[0]) : null;
+    }, null);
+  }
+
+  async touchIotKey(id: string, at: string): Promise<void> {
+    await this.ds(async () => {
+      await this.pool.query(`update ${this.t("iot_api_key")} set last_used_at = $2 where id = $1 and (last_used_at is null or last_used_at < $2::timestamptz - interval '1 minute')`, [id, at]);
+    }, undefined);
+  }
+
+  async listMappingProfiles(): Promise<ImportMappingProfile[]> {
+    const pid = await this.pid();
+    return this.ds(async () => {
+      const r = await this.pool.query(`select id, name, mapping, created_by, created_at, updated_at from ${this.t("import_mapping_profile")} where project_id = $1 order by name`, [pid]);
+      return r.rows.map((x) => ({ id: x.id, name: x.name, mapping: x.mapping ?? {}, createdBy: x.created_by ?? "", createdAt: iso(x.created_at), updatedAt: iso(x.updated_at) }));
+    }, [] as ImportMappingProfile[]);
+  }
+
+  async saveMappingProfile(p: ImportMappingProfile): Promise<ImportMappingProfile> {
+    const pid = await this.pid();
+    return this.ds(async () => {
+      const r = await this.pool.query(
+        `insert into ${this.t("import_mapping_profile")} (id, project_id, name, mapping, created_by, created_at, updated_at) values ($1,$2,$3,$4,$5,$6,$6)
+         on conflict (project_id, name) do update set mapping = excluded.mapping, updated_at = excluded.updated_at
+         returning id, name, mapping, created_by, created_at, updated_at`,
+        [p.id, pid, p.name, JSON.stringify(p.mapping), p.createdBy, p.updatedAt],
+      );
+      const x = r.rows[0];
+      return { id: x.id, name: x.name, mapping: x.mapping ?? {}, createdBy: x.created_by ?? "", createdAt: iso(x.created_at), updatedAt: iso(x.updated_at) };
+    }, WRITE);
+  }
+
+  async deleteMappingProfile(id: string): Promise<number> {
+    if (!isUuid(id)) return 0;
+    const pid = await this.pid();
+    return this.ds(async () => {
+      const r = await this.pool.query(`delete from ${this.t("import_mapping_profile")} where id = $1 and project_id = $2`, [id, pid]);
+      return r.rowCount ?? 0;
+    }, WRITE);
+  }
+
+  async saveImportFile(batchId: string, file: StoredImportFile): Promise<void> {
+    await this.ds(async () => {
+      await this.pool.query(
+        `insert into ${this.t("import_file")} (import_batch_id, filename, content_type, size_bytes, sha256, content) values ($1,$2,$3,$4,$5,$6)
+         on conflict (import_batch_id) do nothing`,
+        [batchId, file.filename, file.contentType, file.sizeBytes, file.sha256, Buffer.from(file.bytes)],
+      );
+    }, WRITE);
+  }
+
+  async getImportFile(batchId: string): Promise<StoredImportFile | null> {
+    if (!isUuid(batchId)) return null;
+    const pid = await this.pid();
+    return this.ds(async () => {
+      const r = await this.pool.query(
+        `select f.filename, f.content_type, f.size_bytes, f.sha256, f.content from ${this.t("import_file")} f
+           join ${this.t("import_batch")} b on b.id = f.import_batch_id where f.import_batch_id = $1 and b.project_id = $2`,
+        [batchId, pid],
+      );
+      if (!r.rows.length) return null;
+      const x = r.rows[0];
+      return { filename: x.filename, contentType: x.content_type, sizeBytes: x.size_bytes, sha256: x.sha256, bytes: new Uint8Array(x.content as Buffer) };
+    }, null);
+  }
+}
+
+const WRITE = Symbol("write");
+
+function keyRow(x: Row): IotApiKeyRecord {
+  return {
+    id: x.id,
+    deviceId: x.device_id,
+    prefix: x.key_prefix,
+    label: x.label ?? undefined,
+    createdAt: iso(x.created_at),
+    createdBy: x.created_by ?? "",
+    revokedAt: x.revoked_at ? iso(x.revoked_at) : undefined,
+    revokedBy: x.revoked_by ?? undefined,
+    lastUsedAt: x.last_used_at ? iso(x.last_used_at) : undefined,
+  };
 }
 
 export class NoProjectError extends Error {
