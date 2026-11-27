@@ -56,7 +56,7 @@ Tiêu chí xong: số liệu máy trong báo cáo ngày khớp IoT không cần 
 Kết quả: Nga GO `phase-0.2` + `phase-1.1`; IoT trên preview 116 case, 0 FAIL (sau khi Sa áp dụng 0004).
 
 ### Phase 1.5 — Quản trị nguồn dữ liệu (admin) — **XONG CODE, chờ 0005 + Nga test lại**
-Nhánh `feat/admin-data-sources` (từ `feat/mvp-phase0-1` vì PR #1/#2 chưa merge), PR vào `feat/mvp-phase0-1`.
+Nhánh `feat/admin-data-sources`; PR #1 và #2 đã được anh Hoàng merge vào `main` (27/11 16:31–16:32) ⇒ nhánh đã merge `main`, PR vào `main`.
 Phạm vi đã giao:
 - Trang `/admin/data-sources` (chỉ admin: viewer/manager 403, chưa đăng nhập ⇒ chuyển `/login` / API 401), 2 tab `?tab=iot|excel`.
 - Tab IoT: thiết bị/gateway gắn máy khoan, trạng thái 6 loại + lần cuối nhận tín hiệu; tạo/thu hồi **khoá API theo thiết bị**
