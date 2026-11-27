@@ -10,8 +10,10 @@ async function projectId(): Promise<string | undefined> {
   return r.rows[0]?.id;
 }
 
-export default async function DashboardPage() {
-  const id = await projectId();
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ projectId?: string }> }) {
+  const params = await searchParams;
+  const requested = params.projectId;
+  const id = requested && /^[0-9a-f-]{36}$/i.test(requested) ? requested : await projectId();
   const summary = id ? await getMonitorSummary(id).catch(() => undefined) : undefined;
   if (!summary) {
     return (

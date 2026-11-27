@@ -94,6 +94,42 @@ if (!pilot) {
     } else check("E-07 alert id found", false, "no alert id");
   } else console.log("no open alerts — skipping E-07 ack/resolve");
 
+  // M2 batch 1: many projects + manual entry
+  const projects = await fetch(`${BASE}/api/monitor/projects`, { headers: { cookie } });
+  const projectBody = await projects.json().catch(() => ({}));
+  check("M2-01 project list", projects.ok && (projectBody.projects?.length ?? 0) > 0,
+    `status=${projects.status} n=${projectBody.projects?.length ?? 0}`);
+
+  const code = `E2E-NEW-${Date.now()}`;
+  const created = await fetch(`${BASE}/api/monitor/projects`, {
+    method: "POST", headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({ code, name: "E2E M2 project", clientName: "TVGS", ownerName: "CĐT" }),
+  });
+  const createdBody = await created.json().catch(() => ({}));
+  check("M2-02 project create", created.ok && !!createdBody.id, `status=${created.status}`);
+
+  const entryPage = await fetch(`${BASE}/entry?projectId=${PROJECT}`, { headers: { cookie }, redirect: "manual" });
+  check("M2-03 entry page renders", entryPage.status === 200, `status=${entryPage.status}`);
+
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: false });
+  const instQ = await pool.query(
+    "select id from monitor.instrument where project_id=$1 and code='M1' limit 1", [PROJECT],
+  );
+  await pool.end();
+  if (instQ.rows[0]?.id) {
+    const entry = await fetch(`${BASE}/api/monitor/measurements`, {
+      method: "POST", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({
+        projectId: PROJECT, typeCode: "settlement", cycleNo: 99,
+        surveyedAt: "2026-11-27", surveyor: "E2E local",
+        readings: [{ instrumentId: instQ.rows[0].id, zM: 9.985 }],
+      }),
+    });
+    const entryBody = await entry.json().catch(() => ({}));
+    check("M2-04 manual settlement saved", entry.ok && (entryBody.statements ?? 0) > 0,
+      `status=${entry.status} statements=${entryBody.statements ?? "?"}`);
+  } else check("M2-04 M1 instrument found", false, "no instrument");
+
   const bad = await fetch(`${BASE}/api/monitor/import`, {
     method: "POST", headers: { cookie, "content-type": "application/json" }, body: "{}",
   });
