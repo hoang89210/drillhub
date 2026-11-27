@@ -18,7 +18,7 @@ banner trên mọi trang); lớp ingest tách biệt để thay bằng dữ li�
 | Phase | Trọng tâm | Trạng thái | Git tag |
 |---|---|---|---|
 | 0 | Excel + dashboard + cảnh báo + báo cáo ngày | **Xong** (27/11/2026) | `phase-0` |
-| 1 | IoT + bản đồ vệ tinh + geofence + trang máy khoan | Đang làm (bản đồ, geofence, timeline máy đã có trên nhánh) | `phase-1` (khi xong) |
+| 1 | IoT + bản đồ vệ tinh + geofence + trang máy khoan | **Xong** (27/11/2026; chờ Nga chạy lại case IoT trên preview) | `phase-1` |
 | 2 | Địa kỹ thuật: log hố khoan, AGS4, mặt cắt / địa tầng 3D | Chưa bắt đầu | `phase-2` |
 | 3 | SaaS nhiều khách, app hiện trường, AI tóm tắt | Chưa bắt đầu | `phase-3` |
 
@@ -35,7 +35,7 @@ Phạm vi:
 Tiêu chí xong (MVP): preview chạy với dữ liệu giả lập + tài khoản demo; unit test logic cảnh báo + parser Excel xanh; Nga test E2E;
 các lỗi QA PR#2 ưu tiên ("Bổ sung 12:27") đã sửa. Tiêu chí kinh doanh (đề xuất): EPC nhận báo cáo ngày tự động 2 tuần liên tục không ai sửa tay.
 
-### Phase 1 — IoT + bản đồ vệ tinh + geofence + trang máy khoan — ĐANG LÀM
+### Phase 1 — IoT + bản đồ vệ tinh + geofence + trang máy khoan — **XONG**
 Phạm vi:
 - IoT: endpoint `POST /api/iot/ingest` (x-api-key, ≤ 500 reading/batch, 6 trạng thái), simulator cho rig demo, adapter để nối DB/API thật
   của đơn vị cấp máy (ưu tiên read-replica/API; MQTT/Mosquitto nếu máy có gateway).
@@ -43,6 +43,16 @@ Phạm vi:
 - Geofence: máy ra ngoài ranh > B m (mặc định 200 m, strict) ⇒ cảnh báo critical + đánh dấu trên bản đồ.
 - Trang máy khoan: hiệu suất sử dụng, timeline trạng thái, biểu đồ ROP/độ sâu/mô-men/áp lực theo thời gian, ca khoan, cảnh báo + nút xác nhận (ack).
 Tiêu chí xong: số liệu máy trong báo cáo ngày khớp IoT không cần copy tay; Nga chạy hết các case IoT E2E trên preview (Postgres thật).
+Đã giao (tag `phase-1`):
+- `/map`: vệ tinh Esri + nhãn, nền OSM, máy live theo màu trạng thái, vệt 6 giờ, hố theo trạng thái, ranh giới + cảnh báo geofence, danh sách máy.
+- Dashboard: bản đồ thu nhỏ, KPI có thanh tiến độ, "Máy đang khoan", cảnh báo chưa đóng xếp theo mức độ, tự làm mới 60 s.
+- Geofence strict > 200 m (cấu hình theo luật), huy hiệu "Ngoài vùng … m" trên bản đồ, danh sách và trang máy.
+- `/rigs` + `/rigs/[mã]`: KPI 7 ngày/luỹ kế, timeline trạng thái 6/24/48 giờ (khoảng trống > 30 phút = không có dữ liệu),
+  chuỗi thời gian IoT độ sâu/ROP + mô-men/áp lực/vòng quay, mét & giờ chạy/dừng 14 ngày, bản đồ nhỏ, cảnh báo + nút Xác nhận/Đóng, ca khoan.
+- `POST /api/alerts/ack` + nút xác nhận ở trang cảnh báo và trang máy; đánh giá lại không mở trùng cảnh báo đã ack.
+- Postgres adapter chạy đủ (import, cảnh báo, IoT, phiên đăng nhập, giới hạn đăng nhập); integration test chạy trong gate khi có PG cục bộ.
+- Bộ case IoT của Nga: 112 case, 0 FAIL trên PG cục bộ — `docs/qa/iot-cases-local-pg.md`.
+Còn lại: Nga chạy lại trên preview sau khi Sa áp dụng 0004.
 
 ### Phase 2 — Địa kỹ thuật — CHƯA BẮT ĐẦU
 Phạm vi: log hố khoan số hoá (lớp đất, mô tả, SPT N, mẫu, mực nước, core/RQD), strip log PDF, nhập/xuất **AGS4** (python-ags4),
