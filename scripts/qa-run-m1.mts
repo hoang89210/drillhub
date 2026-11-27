@@ -76,7 +76,7 @@ async function load(mod: string) {
   const mig = readdirSync(path.join(root, "supabase/migrations")).sort();
   assert("U-02 migrations list", JSON.stringify(mig) === JSON.stringify([
     "0001_drill_schema.sql", "0002_drill_grants_rls.sql", "0003_align_decisions.sql",
-    "0004_qa_pr2_fixes.sql", "0006_monitor_schema.sql",
+    "0004_qa_pr2_fixes.sql", "0006_monitor_schema.sql", "0007_monitor_field.sql",
   ]));
 }
 

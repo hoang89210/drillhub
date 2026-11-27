@@ -130,6 +130,113 @@ if (!pilot) {
       `status=${entry.status} statements=${entryBody.statements ?? "?"}`);
   } else check("M2-04 M1 instrument found", false, "no instrument");
 
+  // ---- M2 batch 2 ----
+  const fieldPage = await fetch(`${BASE}/entry/field?projectId=${PROJECT}`, { headers: { cookie }, redirect: "manual" });
+  check("M2-10 field page renders", fieldPage.status === 200, `status=${fieldPage.status}`);
+
+  const pool2 = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: false });
+  const incInst = await pool2.query(
+    "select id from monitor.instrument where project_id=$1 and type_code='inclinometer' order by code limit 1", [PROJECT],
+  );
+  const crackInst = await pool2.query(
+    "select id from monitor.instrument where project_id=$1 and type_code in ('crack_gauge','slab_crack') order by code limit 1", [PROJECT],
+  );
+  const ctrl = await pool2.query(
+    "select code from monitor.control_point where project_id=$1 order by code limit 1", [PROJECT],
+  );
+
+  if (incInst.rows[0]?.id) {
+    const noScale = await fetch(`${BASE}/api/monitor/incl-profiles`, {
+      method: "POST", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({
+        projectId: PROJECT, instrumentId: incInst.rows[0].id, cycleNo: 101, surveyedAt: "2026-11-27",
+        rows: [{ depthM: -0.5, aPlus: 10, aMinus: 2, bPlus: 1, bMinus: 0 },
+          { depthM: -1.0, aPlus: 20, aMinus: 4, bPlus: 2, bMinus: 0 }],
+      }),
+    });
+    const noScaleBody = await noScale.json().catch(() => ({}));
+    check("M2-11 INC profile without scale (raw only)", noScale.ok && (noScaleBody.derivedRows ?? -1) === 0,
+      `status=${noScale.status} derived=${noScaleBody.derivedRows}`);
+
+    const withScale = await fetch(`${BASE}/api/monitor/incl-profiles`, {
+      method: "POST", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({
+        projectId: PROJECT, instrumentId: incInst.rows[0].id, cycleNo: 102, surveyedAt: "2026-11-28",
+        scalePerUnit: 0.5,
+        rows: [{ depthM: -0.5, aPlus: 10, aMinus: 2 }, { depthM: -1.0, aPlus: 40, aMinus: 0 }],
+      }),
+    });
+    const withScaleBody = await withScale.json().catch(() => ({}));
+    check("M2-12 INC profile with scale derives extremes", withScale.ok && (withScaleBody.derivedRows ?? 0) > 0,
+      `status=${withScale.status} derived=${withScaleBody.derivedRows}`);
+  } else {
+    check("M2-11 INC instrument present", false, "no inclinometer after import");
+  }
+
+  if (crackInst.rows[0]?.id) {
+    // 1x1 PNG
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+    const fd = new FormData();
+    fd.set("projectId", PROJECT);
+    fd.set("instrumentId", crackInst.rows[0].id);
+    fd.set("kind", "crack");
+    fd.set("note", "E2E synthetic photo");
+    fd.set("file", new Blob([png], { type: "image/png" }), "e2e-crack.png");
+    const photo = await fetch(`${BASE}/api/monitor/attachments`, { method: "POST", headers: { cookie }, body: fd });
+    const photoBody = await photo.json().catch(() => ({}));
+    check("M2-13 crack photo upload", photo.ok && !!photoBody.id, `status=${photo.status}`);
+    const list = await fetch(`${BASE}/api/monitor/attachments?instrumentId=${crackInst.rows[0].id}`, { headers: { cookie } });
+    const listBody = await list.json().catch(() => ({}));
+    check("M2-14 attachment list", list.ok && (listBody.attachments?.length ?? 0) >= 1,
+      `status=${list.status} n=${listBody.attachments?.length ?? 0}`);
+  } else check("M2-13 crack instrument present", false, "no crack instrument");
+
+  const equip = await fetch(`${BASE}/api/monitor/equipment`, {
+    method: "POST", headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({
+      projectId: PROJECT, kind: "total_station", name: "E2E TS", serial: "SN-1", calibratedUntil: "2027-01-01",
+    }),
+  });
+  check("M2-15 equipment create", equip.ok, `status=${equip.status}`);
+  const equipList = await fetch(`${BASE}/api/monitor/equipment?projectId=${PROJECT}`, { headers: { cookie } });
+  const equipBody = await equipList.json().catch(() => ({}));
+  check("M2-16 equipment list", equipList.ok && (equipBody.equipment?.length ?? 0) >= 1,
+    `status=${equipList.status} n=${equipBody.equipment?.length ?? 0}`);
+
+  const leveling = await fetch(`${BASE}/api/monitor/leveling`, {
+    method: "POST", headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({
+      projectId: PROJECT, cycleNo: 50, surveyedAt: "2026-11-27",
+      observations: [{ from: "MC1", to: "M1", dhM: 0.012, stations: 2, adjustedDhM: 0.011 }],
+      controlPoints: ctrl.rows[0]?.code
+        ? [{ code: ctrl.rows[0].code, zAdjustedM: 6.4, deviationMm: 0.3, stable: true }]
+        : [],
+    }),
+  });
+  const levelingBody = await leveling.json().catch(() => ({}));
+  check("M2-17 leveling HHMAPS", leveling.ok && (levelingBody.observations ?? 0) >= 1,
+    `status=${leveling.status} obs=${levelingBody.observations}`);
+
+  // CSV total station for one known settlement point
+  const m1 = await pool2.query(
+    "select code from monitor.instrument where project_id=$1 and type_code='settlement' order by code limit 1", [PROJECT],
+  );
+  if (m1.rows[0]?.code) {
+    const csv = `${m1.rows[0].code},,,9.987,E2E csv\n`;
+    const fd = new FormData();
+    fd.set("projectId", PROJECT);
+    fd.set("typeCode", "settlement");
+    fd.set("cycleNo", "88");
+    fd.set("surveyedAt", "2026-11-26");
+    fd.set("file", new Blob([csv], { type: "text/csv" }), "e2e-settlement.csv");
+    const csvRes = await fetch(`${BASE}/api/monitor/files`, { method: "POST", headers: { cookie }, body: fd });
+    const csvBody = await csvRes.json().catch(() => ({}));
+    check("M2-18 CSV total-station import", csvRes.ok && (csvBody.rows ?? 0) >= 1,
+      `status=${csvRes.status} rows=${csvBody.rows}`);
+  } else check("M2-18 settlement instrument", false, "missing");
+
+  await pool2.end();
+
   const bad = await fetch(`${BASE}/api/monitor/import`, {
     method: "POST", headers: { cookie, "content-type": "application/json" }, body: "{}",
   });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent } from "react";
+import { enqueueEntry, listEntries, replayEntries } from "@/lib/offline/queue";
 
 interface Project { id: string; code: string; name: string }
 interface Instrument { id: string; code: string; location_desc: string | null; status: string }
@@ -33,6 +34,24 @@ export default function ManualEntryForm({ initialProjectId }: { initialProjectId
   const [readings, setReadings] = useState<Record<string, Reading>>({});
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(0);
+  const replay = async () => {
+    const result = await replayEntries(async (payload) => {
+      const res = await fetch("/api/monitor/measurements", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
+      });
+      return res.ok;
+    });
+    setPending(listEntries().length);
+    setMessage(`Đã gửi lại ${result.sent} chu kỳ; còn ${result.failed} lỗi.`);
+  };
+
+  useEffect(() => {
+    queueMicrotask(() => setPending(listEntries().length));
+    const onOnline = () => { void replay(); };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
 
   useEffect(() => {
     fetch("/api/monitor/projects").then((r) => r.json()).then((d) => {
@@ -59,18 +78,28 @@ export default function ManualEntryForm({ initialProjectId }: { initialProjectId
 
   const submit = async () => {
     setBusy(true); setMessage("");
-    const res = await fetch("/api/monitor/measurements", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        projectId, typeCode, cycleNo, surveyedAt, surveyor,
-        readings: Object.values(readings),
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setBusy(false);
-    setMessage(res.ok
-      ? `Đã lưu ${Object.keys(readings).length} điểm · ${data.alerts?.opened ?? 0} cảnh báo mới.`
-      : (data.message ?? "Lỗi khi lưu số đo."));
+    const payload = {
+      projectId, typeCode, cycleNo, surveyedAt, surveyor,
+      readings: Object.values(readings),
+    };
+    try {
+      const res = await fetch("/api/monitor/measurements", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
+      });
+      if (res.status >= 500) throw new Error("server");
+      const data = await res.json().catch(() => ({}));
+      setBusy(false);
+      if (res.ok) {
+        setMessage(`Đã lưu ${Object.keys(readings).length} điểm · ${data.alerts?.opened ?? 0} cảnh báo mới.`);
+      } else {
+        setMessage(data.message ?? "Lỗi khi lưu số đo.");
+      }
+    } catch {
+      enqueueEntry(payload);
+      setPending(listEntries().length);
+      setBusy(false);
+      setMessage("Mất sóng hoặc lỗi máy chủ: chu kỳ đã xếp hàng, sẽ gửi lại khi có mạng.");
+    }
   };
 
   return (
@@ -155,6 +184,7 @@ export default function ManualEntryForm({ initialProjectId }: { initialProjectId
         <button className="btn btn-primary" disabled={busy || !projectId || instruments.length === 0} onClick={submit}>
           {busy ? "Đang lưu…" : "Lưu chu kỳ này"}
         </button>
+        {pending > 0 && <button className="btn" onClick={() => void replay()}>Gửi lại {pending} chu kỳ chờ</button>}
         {message && <span className="text-sm">{message}</span>}
       </div>
     </div>
