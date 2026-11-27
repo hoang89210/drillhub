@@ -1,97 +1,211 @@
-# DrillHub — kế hoạch tổng (master plan)
+# DrillHub — kế hoạch tổng (bản pivot quan trắc)
 
-> Nguồn: `/workspace/shared/drillhub/PLAN.md`, `DECISIONS.md` (lead Hoàng, đến "Bổ sung 12:27"), và trang đề xuất
-> https://cursor.com/canvas/store-84011c76-035f-4cd6-9e18-729855ddebbf/0af7c7ec-b0fd-445c-8702-ac4b57f52bcc .
-> Cập nhật file này mỗi khi kết thúc một phase (kèm git tag có chú thích `phase-N`). Merge vào `main` cần anh Hoàng duyệt.
-
-## 1. Mục tiêu sản phẩm
-Thay việc nhân sự nhặt số từ nhiều file Excel + DB IoT của đơn vị cấp máy để làm báo cáo gửi tổng thầu EPC
-bằng một luồng tự động: **Excel/IoT → Postgres → dashboard + cảnh báo + báo cáo ngày**, giao diện tiếng Việt,
-phong cách "bản đồ lớn + KPI + bảng + biểu đồ" (tham khảo MissionOS của Maxwell GeoSystems).
-Pilot: 1 công ty, 1 dự án. Chưa có dữ liệu thật ⇒ dùng **DỮ LIỆU GIẢ LẬP** (tuyến Metro số 5 Hà Nội, `project.is_demo=true`,
-banner trên mọi trang); lớp ingest tách biệt để thay bằng dữ liệu thật mà không đổi giao diện.
+> Bản nháp 27/11/2026, 17:00 ICT (Asia/Bangkok). **Chưa chốt, chưa giao việc.**
+> Hiện trạng đóng băng: [`docs/NHAT_KY.md`](docs/NHAT_KY.md).
+> Merge vào `main` và mọi thay đổi production vẫn cần anh Hoàng duyệt.
 
 Đội: Hoàng (lead, duyệt merge) · Thọ (dev) · Nga (QA) · Sa (ops: Supabase, Vercel, env).
 
-## 2. Các phase
+---
 
-| Phase | Trọng tâm | Trạng thái | Git tag |
-|---|---|---|---|
-| 0 | Excel + dashboard + cảnh báo + báo cáo ngày | **Xong** (27/11/2026) | `phase-0` |
-| 1 | IoT + bản đồ vệ tinh + geofence + trang máy khoan | **Xong** (27/11/2026; chờ Nga chạy lại case IoT trên preview) | `phase-1` |
-| 2 | Địa kỹ thuật: log hố khoan, AGS4, mặt cắt / địa tầng 3D | Chưa bắt đầu | `phase-2` |
-| 3 | SaaS nhiều khách, app hiện trường, AI tóm tắt | Chưa bắt đầu | `phase-3` |
+## 1. Vì sao phải sửa plan
 
-### Phase 0 — Excel + dashboard + cảnh báo + báo cáo ngày — **XONG**
-Phạm vi:
-- Nhập Excel (.xlsx, `exceljs`): 1 file nhiều sheet (Rigs, Boreholes, DrillSessions bắt buộc; SoilLayers, SPT tuỳ chọn),
-  kiểm tra trước (dry-run), báo lỗi theo dòng/cột/lý do, dòng đúng được nhập, sai cấu trúc hoặc trùng khoá trong file ⇒ từ chối cả file (422).
-  Nhập lại = UPSERT theo khoá (không tạo trùng). Mẫu: `samples/`, đặc tả: `docs/EXCEL_TEMPLATE.md`.
-- Dashboard: mét khoan thực tế vs kế hoạch, hố xong/đang/chưa, năng suất theo máy, downtime theo lý do, core recovery/RQD, địa tầng + SPT từng hố.
-- 8 luật cảnh báo cấu hình được (chậm tiến độ, máy dừng, core recovery thấp, RQD thấp, SPT bất thường, vượt độ sâu thiết kế,
-  mất IoT, ra ngoài geofence), dedupe theo khoá, open → ack → resolved, tắt luật ⇒ tự đóng cảnh báo.
-- Báo cáo ngày: trang + email HTML + CSV, 18:00 Asia/Bangkok qua Vercel Cron, nút "Gửi thử"; mặc định dry-run.
-- Đăng nhập + phân quyền admin/manager/viewer, tài khoản demo; Postgres thật trên preview (`DATA_SOURCE=postgres`), migrations 0001–0004.
-Tiêu chí xong (MVP): preview chạy với dữ liệu giả lập + tài khoản demo; unit test logic cảnh báo + parser Excel xanh; Nga test E2E;
-các lỗi QA PR#2 ưu tiên ("Bổ sung 12:27") đã sửa. Tiêu chí kinh doanh (đề xuất): EPC nhận báo cáo ngày tự động 2 tuần liên tục không ai sửa tay.
+Pilot không phải nhà thầu khoan, mà là **Công ty CP Thế Giới Kỹ Thuật Miền Bắc**, nhà thầu quan trắc địa kỹ thuật.
 
-### Phase 1 — IoT + bản đồ vệ tinh + geofence + trang máy khoan — **XONG**
-Phạm vi:
-- IoT: endpoint `POST /api/iot/ingest` (x-api-key, ≤ 500 reading/batch, 6 trạng thái), simulator cho rig demo, adapter để nối DB/API thật
-  của đơn vị cấp máy (ưu tiên read-replica/API; MQTT/Mosquitto nếu máy có gateway).
-- Bản đồ vệ tinh (MapLibre + Esri World Imagery, có ghi nguồn; nền OSM dự phòng): vị trí máy live theo màu trạng thái, vệt di chuyển, hố khoan, ranh giới dự án.
-- Geofence: máy ra ngoài ranh > B m (mặc định 200 m, strict) ⇒ cảnh báo critical + đánh dấu trên bản đồ.
-- Trang máy khoan: hiệu suất sử dụng, timeline trạng thái, biểu đồ ROP/độ sâu/mô-men/áp lực theo thời gian, ca khoan, cảnh báo + nút xác nhận (ack).
-Tiêu chí xong: số liệu máy trong báo cáo ngày khớp IoT không cần copy tay; Nga chạy hết các case IoT E2E trên preview (Postgres thật).
-Đã giao (tag `phase-1`):
-- `/map`: vệ tinh Esri + nhãn, nền OSM, máy live theo màu trạng thái, vệt 6 giờ, hố theo trạng thái, ranh giới + cảnh báo geofence, danh sách máy.
-- Dashboard: bản đồ thu nhỏ, KPI có thanh tiến độ, "Máy đang khoan", cảnh báo chưa đóng xếp theo mức độ, tự làm mới 60 s.
-- Geofence strict > 200 m (cấu hình theo luật), huy hiệu "Ngoài vùng … m" trên bản đồ, danh sách và trang máy.
-- `/rigs` + `/rigs/[mã]`: KPI 7 ngày/luỹ kế, timeline trạng thái 6/24/48 giờ (khoảng trống > 30 phút = không có dữ liệu),
-  chuỗi thời gian IoT độ sâu/ROP + mô-men/áp lực/vòng quay, mét & giờ chạy/dừng 14 ngày, bản đồ nhỏ, cảnh báo + nút Xác nhận/Đóng, ca khoan.
-- `POST /api/alerts/ack` + nút xác nhận ở trang cảnh báo và trang máy; đánh giá lại không mở trùng cảnh báo đã ack.
-- Postgres adapter chạy đủ (import, cảnh báo, IoT, phiên đăng nhập, giới hạn đăng nhập); integration test chạy trong gate khi có PG cục bộ.
-- Bộ case IoT của Nga: 112 case, 0 FAIL trên PG cục bộ — `docs/qa/iot-cases-local-pg.md`.
-Còn lại: Nga chạy lại trên preview sau khi Sa áp dụng 0004.
+Tài liệu họ gửi (Excel làm việc + *Báo cáo quan trắc tổng hợp tháng 7/2026*, 74 trang) cho thấy công việc hàng ngày là:
 
-### Phase 2 — Địa kỹ thuật — CHƯA BẮT ĐẦU
-Phạm vi: log hố khoan số hoá (lớp đất, mô tả, SPT N, mẫu, mực nước, core/RQD), strip log PDF, nhập/xuất **AGS4** (python-ags4),
-mặt cắt 2D nối nhiều hố, bản đồ phân bố N-SPT, mô hình địa tầng 3D thử nghiệm (GemPy/PyVista), QA/QC theo TCVN 9351:2012 / 9363:2012,
-chuyển đổi VN-2000 ↔ WGS84 bằng PROJ (tham số Hà Nội đã cấu hình sẵn, đang tắt).
-Tiêu chí xong: xuất được log hố khoan PDF và file AGS4 hợp lệ từ dữ liệu hệ thống.
+- Đo theo **chu kỳ** (thường 3 ngày/lần, một số hạng mục thưa hơn).
+- So từng số với **chu kỳ gốc (CK1/CK0)** và với **chu kỳ trước**.
+- Đối chiếu **ngưỡng 3 cấp** (cảnh báo 1, cảnh báo 2, hành động / dừng thi công).
+- Xuất **báo cáo chu kỳ** và **báo cáo tháng** gửi tư vấn giám sát, nhà thầu thi công và chủ đầu tư.
+- Làm thủ công trên Excel, rồi chép sang bản PDF/Word 70–80 trang. Có dấu hiệu lỗi chép và lỗi định dạng.
 
-### Phase 3 — SaaS — CHƯA BẮT ĐẦU
-Phạm vi: multi-tenant (mỗi công ty một tenant; vai trò nhà thầu/EPC/chủ đầu tư/tư vấn), app hiện trường PWA offline + ảnh mẫu lõi có GPS,
-**AI**: tóm tắt báo cáo ngày bằng LLM, hỏi đáp trên dữ liệu dự án, gợi ý nguyên nhân chậm tiến độ; cổng chia sẻ EPC/CĐT, nhật ký sự kiện,
-billing, onboarding bằng mẫu Excel chuẩn.
-Tiêu chí xong: công ty thứ 2–3 tự onboard bằng mẫu chuẩn.
+Phase 0–1 hiện tại (máy khoan, hố khoan, ca khoan, IoT rig, geofence, báo cáo ngày khoan) **không khớp** việc này. Schema `rig` / `borehole` / `drill_session` không chứa được điểm đo inclinometer, mốc toàn đạc, giếng nước, vết nứt, kingpost, hệ văng chống.
 
-## 3. Kiến trúc & tech stack
-- **Web/API**: Next.js 16 (App Router, TypeScript), Tailwind; route handlers cho import, ingest, cron, báo cáo. Deploy **Vercel** (preview sau Vercel Authentication; production chỉ sau khi Hoàng duyệt merge).
-- **DB**: Supabase Postgres 17 + PostGIS 3.3 (schema `drill`, role `drill_app` qua pooler, RLS bật + FORCE, policy `drill_app_all`, không grant anon/authenticated; không đụng bảng `amc_*`).
-- **Lớp dữ liệu**: interface `DrillRepository` — `MemoryRepository` (giả lập, chạy không cần DB) và `PostgresRepository` (`DATA_SOURCE=postgres`; DB lỗi ⇒ 503, không giả thành công).
-- **Bản đồ**: MapLibre GL + Esri World Imagery (attribution) / OSM. **Biểu đồ**: ECharts. **Excel**: exceljs (không dùng gói `xlsx` npm cũ có CVE).
-- **Email**: Resend (dry-run mặc định; gửi người ngoài cần domain verify). **Cron**: Vercel Cron (`/api/cron/daily-report`, `/api/cron/iot-tick`, `/api/cron/evaluate`, Bearer `CRON_SECRET`).
-- **Bảo mật**: phiên HMAC cookie có `jti` (logout thu hồi phía server), mật khẩu scrypt, rate limit đăng nhập lưu DB, không trả `password_hash`, không có service key ở client.
-- Tài liệu vận hành: `docs/ENV.md`, quyết định: `docs/DECISIONS.md`, mẫu Excel: `docs/EXCEL_TEMPLATE.md`.
+**Định vị lại:** DrillHub trước hết là phần mềm **báo cáo và giám sát quan trắc địa kỹ thuật** cho nhà thầu quan trắc Việt Nam, khớp mẫu báo cáo và tiêu chuẩn TCVN/AASHTO/ASTM họ đang dùng. Tham khảo giao diện MissionOS (Maxwell), nhưng hẹp hơn: đúng việc của TGKT Miền Bắc trước, chưa làm 3D/AGS4. Module khoan Phase 0–1 giữ nguyên, ẩn với khách này, mở lại khi có nhu cầu.
 
-## 4. Quyết định đã khoá (tóm tắt — chi tiết `docs/DECISIONS.md`)
-1. Role admin / manager / viewer(EPC). 2. Template Excel theo DECISIONS #2. 3. Import từng dòng + dry-run; sai cấu trúc ⇒ từ chối file.
-4. UPSERT theo khoá (borehole, session, soil, spt, rig). 5. SPT N 0–100, R/"50/15cm" ⇒ 50 + refusal. 6. Chậm tiến độ theo hố + cộng dồn, planned ≥ 5 m, > 20 %.
-7. Đánh giá cảnh báo sau import/ingest + cron + lazy. 8. IoT contract, 6 trạng thái, down/offline = dừng máy. 9. Email dry-run, gửi thật cần Hoàng duyệt.
-Ngưỡng 11:55 (strict): dừng > 2 h; core < 85 %; RQD < 25 % (info); IoT im lặng > 15 phút khi drilling; vượt sâu > 0,5 m; geofence > 200 m.
-8 mặc định 12:07: sheet SoilLayers/SPT tuỳ chọn; trùng khoá trong file ⇒ từ chối; IoT trùng giữ bản đầu; ts ≤ +10 phút, ≥ 2020;
-VN2000 lưu raw (tham số Hà Nội KTT 105°00′ múi 3° cấu hình sẵn, tắt); ca 1 06–18 / ca 2 18–06; email gồm open + ack; cần domain verify.
+Giá trị bán được ngay: giảm giờ công làm báo cáo, hết lỗi chép số, cảnh báo vượt ngưỡng trong ngày đo, một nơi để Coteccons / Core Asia / CĐT xem tiến độ ổn định hố đào.
 
-## 5. Rủi ro
-| Rủi ro | Mức | Cách giảm |
+---
+
+## 2. Khách và dự án mẫu
+
+| Hạng mục | Nội dung (lấy từ bìa báo cáo tháng 7 và file Excel) |
+|---|---|
+| Khách pilot | CP Thế Giới Kỹ Thuật Miền Bắc (nhà thầu quan trắc) |
+| Dự án | Khu chức năng đô thị tại số 233, 233B và 235 đường Nguyễn Trãi, P. Khương Đình, Hà Nội |
+| Chủ đầu tư | CP Đầu tư và Phát triển BĐS Minh An |
+| TVQLDA và TVGS | Công ty TNHH Quản lý dự án Core Asia |
+| Nhà thầu thi công | CP Xây dựng Coteccons |
+| Chuẩn đã nêu trong báo cáo | TCVN 9360:2024, 9398:2012, 9399:2012, 9364:2024, 10304:2025, 9381:2012; AASHTO T254-80; ASTM D 5092; NĐ 15/2021, 06/2021, 175/2024; Luật Xây dựng 62/2020 |
+| Thời gian số liệu trong Excel | 20/04/2026 → 26/11/2026 |
+
+File Excel gốc và PDF báo cáo **không commit lên Git**. Chỉ mô tả cấu trúc trong plan này. Khi triển khai, import từ bản khách gửi (máy lead / kho riêng).
+
+---
+
+## 3. File Excel là nguồn MVP
+
+File anh gửi có **12 sheet** (anh nhớ 11; sheet thứ 12 là `7.1 BIỂU ĐỒ MNN`, dữ liệu vẽ biểu đồ mực nước). Đây chính là sổ làm việc và cũng là bộ số liệu thô để dựng lại báo cáo. MVP phải **nhập được đúng workbook này**, không bắt khách đổi mẫu ở vòng đầu.
+
+### 3.1 Các sheet
+
+| # | Sheet | Hạng mục | Điểm đo | Chu kỳ trong file | Ngưỡng trong file | Ghi chú |
+|---|---|---|---|---|---|---|
+| 1 | `1. CHUYỂN VỊ ĐỈNH TƯỜNG VÂY` | Chuyển vị đỉnh tường vây (toàn đạc X/Y/Z) | NT-1…NT-20 và các mốc phụ NT-1A…; 4 mốc gốc D1, D10, D5, G8 | CK1 20/04/2026 → CK72 06/11/2026 (72 kỳ; một kỳ 1 bị tách 20/04 và 21/04) | **40 / 66 / 133,5 mm** | 61 dòng ghi «Vướng đường công vụ» (thường ở NT-1). Có cột vector hợp `√(Δx²+Δy²)`. |
+| 2 | `2. CHUYỂN DỊCH NGANG -INC` | Inclinometer tường vây, hướng A/B, theo độ sâu | INC-01…INC-09, gắn tấm (ví dụ INC-01 = DW4P-4-13) | CK1 22/04/2026 → CK78 26/11/2026 | **70 / 100 / 140 mm** | Lấy chuyển vị lớn nhất so với CK1 và so với kỳ trước, kèm độ sâu cực trị. Cuối file CK77–78 gần như chỉ còn INC-01, có vẻ nhập dở. |
+| 3 | `3. CHUYỂN DỊCH MÓNG CẨU THÁP` | Chuyển vị móng cẩu tháp X/Y/Z | CT1-1…CT1-4, CT2, CT3, CT4 (4 cẩu, mỗi cẩu 4 mốc; CT4 vào sau) | CK1 04/05/2026 → CK65 18/11/2026 | Cảnh báo **3 cm**, dừng **5 cm** | Cùng form với đỉnh tường vây. |
+| 4 | `4. NGHIÊNG THÂN CẨU THÁP` | Nghiêng thân cẩu (cặp điểm trên/dưới, phương X/Y) | CT1-1/CT1-2, CT2, CT3, CT4 | CK1 10/05/2026 → CK25 18/11/2026 | **1%H** nếu H < 30 m; **1,5%H** nếu H > 30 m | Công thức `ɛi = fi / (Hi − Ho)`; so với kỳ đầu `Δɛi = ɛi − ɛo`. |
+| 5 | `5. LÚN NỀN ĐƯỜNG` | Lún / trồi nền đường | M1…M18; mốc chuẩn MC1, MC2, MC3 (cao độ quốc gia) | CK1 10/05/2026 → CK28 15/11/2026 | **1 / 1,5 / 2 cm** | «−» là lún, «+» là trồi. Có tốc độ lún mm/tháng, độ lún lệch, kết luận. Báo cáo tháng 7 còn nêu ngưỡng lún công trình chính 5 / 8 / 10 cm — **không có trong sheet này**. Tên mốc trong PDF tháng 7 là D9; Excel dùng M1–M18 — cần hỏi khách. |
+| 6 | `6. VẾT NỨT` | Vết nứt đỉnh tường vây | VN1…VN4 (có tọa độ) | CK1 09/05/2026 → CK19 20/09/2026 | **Không thấy** | Đo chiều dài L (mm) và độ rộng A (mm), Δ so với CK1 và kỳ trước. |
+| 7 | `7.MỰC NƯỚC NGẦM` | Giếng quan trắc nước ngầm | NN1, NN2, NN3 | 25 kỳ, 18/05/2026 → 15/11/2026 | **Không thấy** | Cote công trình 7,5 = 0,00. Cột: cao độ đỉnh ống, mực nước từ đỉnh ống, cao độ mực nước theo cote. Đỉnh ống gần như cố định (NN1 −0,321; NN2 −1,115; NN3 −0,425). |
+| 7.1 | `7.1 BIỂU ĐỒ MNN` | Dữ liệu vẽ biểu đồ mực nước | NN1…NN3 | Một phần các mốc thời gian (có ngày 16/08…14/10 và một cụm 04–25/07) | — | Sheet phụ, không phải nguồn độc lập. Nên sinh biểu đồ từ sheet 7, không nhập trùng. |
+| 8 | `8.NGHIÊNG KINGPOST` | Nghiêng kingpost | **167** vị trí (K-1…K-184, một số số bị khuyết, ví dụ K-15, K-114) | **Chỉ CK1, 09/07/2026** | Cảnh báo **1/150**, hành động **1/100** (tỷ lệ; tiêu đề cột ghi «Cm» là nhầm) | Sheet lớn (~2.700 dòng). Mỗi điểm 4 hàng (2 phương × 2 điểm đo). Tên sheet ghi «KINGPOSST». |
+| 9 | `9.VẾT NỨT DẦM SÀN B1` | Vết nứt dầm sàn tầng B1 | B1-VNS1…B1-VNS25 | 5 kỳ, 05/08/2026 → 30/09/2026 | **Không thấy** | Vị trí theo lưới trục (ví dụ X40–Y26). Đo dài, rộng, cao độ. PP: «Thước đo ngoại quan». |
+| 10 | `10.VẾT NỨT DẦM SÀN B2` | Vết nứt dầm sàn tầng B2 | B2-VNS1…B2-VNS8 | Chỉ CK1 05/08/2026, **thiếu số đo** | **Không thấy** | Form giống B1, mới mở, chưa có dài/rộng. |
+| 11 | `11. Hệ Văng chống` | Chuyển vị hệ văng chống | SR-1…SR-8, SK-1…SK-11 | CK1 10/09/2026 → CK13 30/09/2026 | **Không thấy** | Cùng form ΔX/ΔY/ΔZ, nhưng tọa độ ~1050–1070 / 560–590, **lệch hệ VN-2000** của các sheet tường vây. Nhiều khả năng là lưới địa phương của tầng hầm. |
+
+Ba hạng mục **không có trong mục lục báo cáo tháng 7**: nghiêng kingpost, vết nứt dầm sàn B1/B2, hệ văng chống. Excel mới hơn và đầy hơn bản PDF tháng 7.
+
+### 3.2 Vấn đề chất lượng dữ liệu (sản phẩm phải xử lý)
+
+- **Lỗi kiểu ngày trong Excel:** ở sheet inclinometer, một số ô độ sâu / chuyển vị bị Excel hiểu thành ngày (`2026-03-02`, `2026-11-06`, `2026-06-11`). Đây là lỗi rất điển hình khi nhập số thập phân. Parser phải phát hiện và báo, không im lặng chuyển thành timestamp.
+- **Ngưỡng đỉnh tường vây lệch nhau:** Excel 40 / 66 / 133,5 mm; báo cáo tháng 7 ghi 70 / 100 / 140 mm (7 / 10 / 14 cm). Cần hỏi khách ngưỡng nào đang có hiệu lực, và ngưỡng có thay đổi theo giai đoạn đào không.
+- **Kỳ đo không đều, điểm mất số:** NT-1 «Vướng đường công vụ» 61 lần; CT4 và một số INC vào sau; CK77–78 của INC nhập chưa đủ 9 ống.
+- **Đơn vị lẫn lộn:** mm, cm, m, %H, tỷ lệ 1/150. Header đôi khi sai (kingpost ghi «Cm»).
+- **Hai hệ tọa độ:** tường vây / cẩu dùng VN-2000 (X ~ 2,32 triệu, Y ~ 584.000); hệ văng chống dùng lưới khác.
+- **Header nhiều hàng, ô gộp, dòng «Chu kỳ N - ngày» xen kẽ dữ liệu** — không import được bằng ánh xạ cột phẳng. Cần profile riêng cho từng sheet.
+- **Lỗi chép sang PDF:** báo cáo tháng 7 có số dạng `05.05`, `01.01`, `03.03`. Đây đúng là pain point sản phẩm giải được: tính Δ và xuất báo cáo từ một nguồn, không chép tay.
+
+### 3.3 Kết luận tháng 7 (để làm test đối chiếu)
+
+Trang 41 của báo cáo:
+
+- INC-01: chuyển vị lớn nhất **−94,29 mm** tại độ sâu −0,5 m, **vượt cảnh báo 1 (70 mm)**; đã tăng tần suất đo.
+- NT-5: chuyển vị **82,0 mm**, cũng vượt cảnh báo 1 (70 mm).
+- Lún nền đường lớn nhất tại mốc được ghi là D9: **−8,78 mm** (còn trong ngưỡng 10 mm nếu lấy cảnh báo 1 = 1 cm).
+
+MVP đạt khi hệ thống nạp workbook, tính lại các số này, và xuất bản báo cáo tháng 7 **trùng kết luận** (sau khi chốt ngưỡng đỉnh tường).
+
+---
+
+## 4. Người dùng và luồng việc
+
+| Người dùng | Việc họ làm hôm nay | Việc sản phẩm phải làm |
 |---|---|---|
-| Không được truy cập DB IoT của đơn vị cấp máy / chỉ được đọc DB production | Cao | Xin read-replica, view riêng hoặc API/export định kỳ; thoả thuận 3 bên; Phase 0 không phụ thuộc IoT |
-| Quyền sở hữu dữ liệu (nhà thầu, EPC, đơn vị cấp máy, CĐT) | Cao | Khách sở hữu dữ liệu; cho xuất toàn bộ bất cứ lúc nào |
-| Lưu trữ dữ liệu tại VN (Luật BVDLCN 91/2025/QH15) | TB | Luật sư xác nhận; phương án host tại VN |
-| Mẫu Excel thật khác mẫu giả lập | TB | Map cột linh hoạt (alias, không phân biệt hoa/thường), báo lỗi rõ dòng; xin file thật sớm |
-| Toạ độ VN-2000 chưa chuyển đổi; GPS máy sai vài mét | TB | Lưu raw + cảnh báo; Phase 2 dùng PROJ + điểm khống chế; GPS chỉ để giám sát |
-| License ảnh vệ tinh / open-source khi bán SaaS | TB | Esri cần tài khoản ArcGIS + "Powered by Esri", không tự host tile; tránh EOX cloudless, ThingsBoard mới, n8n, Airbyte, EMQX |
-| Serverless: trạng thái trong bộ nhớ không chia sẻ giữa instance | TB | Mọi trạng thái (import, cảnh báo, IoT, limiter, phiên thu hồi) lưu Postgres khi `DATA_SOURCE=postgres` |
-| Vercel Hobby cron 1 lần/ngày | Thấp | Đánh giá lazy khi mở trang + sau ingest; cron ngoài (GitHub Actions / pg_cron) sau MVP |
-| Resend `onboarding@resend.dev` chỉ gửi cho chủ tài khoản | Thấp | Sa verify domain trước khi gửi EPC |
+| Kỹ thuật viên / đội đo TGKTMB | Đo hiện trường, gõ vào Excel, vẽ biểu đồ, viết nhận xét | Nhập file Excel hiện tại (hoặc nhập chu kỳ mới trên web). Hệ thống tính Δ, so ngưỡng, vẽ biểu đồ. |
+| Phụ trách báo cáo / chỉ huy quan trắc | Làm báo cáo chu kỳ và báo cáo tháng, gửi TVGS / Coteccons / CĐT | Bấm xuất PDF/Word đúng khung mục lục I–V, có chỗ ký «Nhà thầu thi công / TVGS / Nhà thầu quan trắc». |
+| TVGS (Core Asia), nhà thầu thi công (Coteccons), CĐT | Đọc PDF, khó xem xu hướng | (Có thể ở bước sau) cổng xem: mặt bằng màu theo ngưỡng, chuỗi thời gian, cảnh báo. MVP có thể bắt đầu bằng bản xem nội bộ + file xuất. |
+| Ban chỉ huy công trường | Quyết định tăng tần suất hoặc dừng khi vượt ngưỡng | Cảnh báo gửi trong ngày đo, kèm điểm, độ lớn, cấp ngưỡng, khuyến nghị (tăng tần suất / dừng). |
+
+---
+
+## 5. Mô hình dữ liệu đề xuất (module quan trắc)
+
+Schema mới, ví dụ `monitor` (tách khỏi `drill` đang phục vụ demo khoan, để không trộn dữ liệu). Không đụng `amc_*`.
+
+- `project`, `stakeholder`, `standard_ref` — thông tin bìa báo cáo.
+- `instrument_type` — inclinometer, prism (đỉnh tường), settlement, piezometer, crack_gauge, crane_base, crane_tilt, kingpost_tilt, strut, …
+- `instrument` — mã (INC-01, NT-5, M9, VN1, NN2, K-12, SR-3, B1-VNS14…), vị trí / tấm / trục, tọa độ + hệ tọa độ, ngày lắp, cao độ đỉnh ống, trạng thái (đang đo / mất / vướng).
+- `control_point` — mốc chuẩn MC1–MC3, D1, D10…
+- `threshold_set` — 3 cấp theo hạng mục hoặc từng điểm, có hiệu lực theo khoảng thời gian (để xử lý việc đổi ngưỡng).
+- `survey_cycle` — số kỳ, ngày giờ, người đo, ghi chú, tần suất (bình thường / tăng cường).
+- `reading` — giá trị thô. Inclinometer: một kỳ = một profile theo độ sâu × hướng. Nghiêng: cặp điểm, phương, f, H. Vết nứt: L, A, cao độ.
+- `derived` (tính lại khi nhập, không sửa tay): Δ so với kỳ gốc, Δ so với kỳ trước, vector hợp, ɛ, tốc độ, cực trị và độ sâu cực trị.
+- `alert_event` — mở khi vượt cấp, có workflow ack / tăng tần suất / resolved.
+- `site_note` — «Vướng đường công vụ», «không tiếp cận», «mất mốc».
+- `import_batch` — file gốc, người nhập, sheet, số dòng ok/lỗi.
+- `report_export` — báo cáo chu kỳ / tháng, file xuất, người ký.
+
+Luật mặc định (lấy từ file, chỉnh được): như bảng mục 3.1. Hạng mục chưa có ngưỡng thì vẫn lưu số và vẽ biểu đồ, không tự cảnh báo cho đến khi khách chốt số.
+
+---
+
+## 6. Các phase
+
+| Phase | Trọng tâm | Trạng thái | Tag |
+|---|---|---|---|
+| 0 | Excel khoan + dashboard + cảnh báo + báo cáo ngày | **Xong** 27/11/2026. Đóng băng. | `phase-0` … `phase-0.2` |
+| 1 | IoT máy khoan + bản đồ + geofence + trang máy | **Xong** 27/11/2026. Đóng băng. | `phase-1`, `phase-1.1` |
+| 1.5 | Trang admin nguồn dữ liệu IoT/Excel (module khoan) | **Tạm dừng.** PR #3 mở, chưa test, chưa merge, 0005 chưa apply. | `phase-1.5` (trên nhánh) |
+| **2** | **MVP quan trắc cho TGKT Miền Bắc** (nhập Excel 12 sheet → tính Δ → ngưỡng → dashboard → xuất báo cáo) | **Đề xuất, chờ chốt.** | `phase-2` |
+| 3 | Nhập liệu hiện trường, ảnh vết nứt, offline, nhiều dự án của cùng khách | Chưa bắt đầu | `phase-3` |
+| 4 | Cổng xem cho TVGS / CĐT / nhà thầu thi công; phân quyền theo dự án | Chưa bắt đầu | `phase-4` |
+| 5 | Module khoan (Phase 0–1) mở lại nếu khách cần; log hố, AGS4, mặt cắt | Để sau | `phase-5` |
+| 6 | Kết nối thiết bị tự ghi (inclinometer / IoT) nếu khách có | Để sau, phụ thuộc khảo sát | `phase-6` |
+
+### Phase 0 và Phase 1 — đã xong, đóng băng
+
+Giữ nguyên trên `main` (SHA `3535431`), production https://drillhub-nu.vercel.app, dữ liệu demo Metro Line 5. Không phát triển thêm cho đến khi plan mới được chốt và lead ra lệnh. Chi tiết kỹ thuật cũ vẫn đúng với module khoan; không lặp lại ở đây.
+
+### Phase 1.5 — tạm dừng
+
+PR #3: `/admin/data-sources` (IoT + Excel), `test-data/`, sửa 3 P1. Có thể **tái sử dụng** phần upload Excel, lịch sử import, phân quyền admin cho Phase 2, nhưng schema và mapping phải viết lại cho workbook quan trắc. Quyết định giữ, cherry-pick, hay để PR #3 đóng sau khi chốt plan.
+
+### Phase 2 — MVP quan trắc (đề xuất 4 tuần sau khi chốt)
+
+Mục tiêu: lấy đúng workbook của dự án Nguyễn Trãi, dựng lại được báo cáo tháng 7 và một báo cáo chu kỳ gần nhất, chạy song song 1–2 chu kỳ thật.
+
+**Tuần 1 — Nền tảng + import**
+- Tạo schema `monitor`, migration riêng, RLS, role app. Không đụng `drill` và `amc_*`.
+- Parser 12 sheet: nhận diện dòng «Chu kỳ N – ngày», điểm đo, đơn vị, ô ngày bị lỗi, dòng ghi chú.
+- Lưu file gốc theo batch; báo lỗi theo sheet / dòng / ô.
+- Seed dự án Nguyễn Trãi từ workbook (bản khách gửi, không commit file gốc).
+- Test: số kỳ, số điểm, một mẫu Δ của NT-5, INC-01, M1, NN1 trùng Excel (sau khi xử lý ô lỗi).
+
+**Tuần 2 — Dashboard, biểu đồ, cảnh báo**
+- Mặt bằng điểm đo (tô màu theo cấp ngưỡng; điểm vướng / mất hiện rõ).
+- Bảng theo hạng mục, lọc chu kỳ, xem Δ so với gốc và so với kỳ trước.
+- Biểu đồ: profile inclinometer theo độ sâu (nhiều kỳ chồng lên nhau), chuỗi thời gian đỉnh tường / lún / nước ngầm, vector chuyển vị đỉnh tường, nghiêng cẩu và kingpost.
+- Cảnh báo 3 cấp, email dry-run rồi gửi thử cho anh Hoàng. Luật «tăng tần suất đo» khi vượt cảnh báo 1 (đúng việc đã làm ở tháng 7).
+
+**Tuần 3 — Xuất báo cáo đúng mẫu**
+- Báo cáo chu kỳ (bảng + biểu đồ + ngưỡng + ghi chú mất điểm).
+- Báo cáo tháng đúng khung mục lục I–V của bản tháng 7: cơ sở pháp lý và tiêu chuẩn, kết quả từng hạng mục, kết luận và kiến nghị, phụ lục bình sai / biểu đồ / ảnh / mặt bằng (ảnh và bình sai: đính kèm nếu có, chưa OCR tự động ở MVP).
+- Khối chữ ký 3 bên. Xuất PDF (Word nếu khách bắt buộc).
+- Đối chiếu dòng với bản tháng 7 họ đã phát hành.
+
+**Tuần 4 — Chạy song song**
+- Khách (hoặc anh Hoàng thay mặt) nhập 1–2 chu kỳ mới bằng đúng file Excel họ đang dùng.
+- Đo giờ công làm báo cáo so với cách cũ; đếm lỗi parser; chỉnh mapping.
+- Tiêu chí xong: xuất được báo cáo tháng/chu kỳ mà phụ trách quan trắc nhận là dùng được, không phải đánh lại bảng.
+
+### Phase 3 trở đi — chỉ phác, chưa ước lượng
+
+Nhập trực tiếp trên web/điện thoại tại hiện trường (kể cả mất sóng), chụp ảnh vết nứt, nhiều công trình song song, cổng xem cho TVGS/CĐT, rồi mới tính module khoan và thiết bị tự ghi.
+
+---
+
+## 7. Việc cố ý không làm trong Phase 2
+
+- Không merge PR #3, không apply 0005, không phát triển thêm module khoan, trừ khi bản chốt nói rõ tái sử dụng phần nào.
+- Không force-push để xoá hash mật khẩu cũ, trừ khi anh Hoàng quyết.
+- Không commit file Excel/PDF của khách lên Git.
+- Không bật email thật cho người ngoài, chưa có domain Resend.
+- Không tự bịa ngưỡng cho nước ngầm, vết nứt, dầm sàn, hệ văng chống.
+- Không làm 3D, AGS4, AI tóm tắt ở vòng này.
+- Không xây kết nối IoT quan trắc cho đến khi biết khách có thiết bị tự ghi.
+
+---
+
+## 8. Câu hỏi cần chốt khi brainstorm
+
+1. Ngưỡng đỉnh tường vây đang áp dụng là 40 / 66 / 133,5 mm (Excel) hay 70 / 100 / 140 mm (báo cáo tháng 7)? Có đổi theo giai đoạn đào không?
+2. Nước ngầm, vết nứt tường, vết nứt dầm sàn, hệ văng chống: ngưỡng bao nhiêu? Ai ban hành (TVTK)?
+3. Mốc lún trong PDF là D9, trong Excel là M1–M18 — đây là đổi tên hay hai bộ mốc khác nhau?
+4. Đội đo nhập tay vào workbook này, hay xuất từ phần mềm máy toàn đạc / thủy chuẩn / đầu đo inclinometer? Có file thô nào khác không?
+5. Báo cáo chu kỳ gửi ai, Word hay PDF, ai ký? Báo cáo tháng có bắt buộc đúng 74 trang / đúng phụ lục bình sai không?
+6. Kingpost mới có 1 kỳ (09/07), B2 mới mở chưa có số — MVP tuần 1–3 có cần xuất hai hạng mục này không, hay chỉ lưu và để trống trong báo cáo?
+7. Hệ văng chống dùng lưới tọa độ nào? Có file quy đổi sang VN-2000 không?
+8. Khách đang quan trắc bao nhiêu công trình song song? Có muốn xem nhiều dự án trong Phase 2 không, hay chỉ Nguyễn Trãi?
+9. Module khoan trên production: ẩn hẳn với khách này, hay giữ demo riêng?
+10. PR #3: giữ để lấy lại phần upload, hay đóng và làm import quan trắc trên nhánh mới?
+
+---
+
+## 9. Cách làm việc sau khi chốt
+
+1. Anh Hoàng duyệt hoặc sửa `plan.md` này (nhánh `docs/plan-quan-trac-tgktmb`).
+2. Lead cập nhật file, merge khi được duyệt, rồi mới giao việc cho Thọ / Sa / Nga theo từng tuần Phase 2.
+3. Mỗi hết phase vẫn đẩy Git một lần, gắn tag, cập nhật bảng ở mục 6.
+4. Routine báo cáo giờ chỉ bật lại khi team trở lại code.
