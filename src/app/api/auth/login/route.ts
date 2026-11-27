@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { authenticate } from "@/lib/auth/users";
 import { SESSION_COOKIE, SESSION_TTL_S, sessionSecret, signSession } from "@/lib/auth/session";
 import { jsonError, safe } from "@/lib/http";
-import { getRepository } from "@/lib/data";
+import { getAuthStore } from "@/lib/data";
 import { LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS, clientIp, limiterKey } from "@/lib/util/ratelimit";
 import { randomBytes } from "node:crypto";
 
 /**
  * Login. Limiter (QA PR2 #5): FAILED attempts only, per IP and per email, 10 per 15 min, stored via
- * the repository (Postgres drill.login_attempt => shared by all serverless instances).
+ * the auth store (Postgres drill.login_attempt => shared by all serverless instances).
  */
 export const POST = safe(async (req: Request) => {
   const secret = sessionSecret();
@@ -22,7 +22,7 @@ export const POST = safe(async (req: Request) => {
   if (typeof body?.email !== "string" || typeof body?.password !== "string" || body.email.length > 200 || body.password.length > 200) {
     return jsonError(400, "BAD_REQUEST", "Cần email và mật khẩu.");
   }
-  const repo = await getRepository();
+  const repo = await getAuthStore();
   const keys = [limiterKey("ip", clientIp(req.headers)), limiterKey("email", body.email)];
   const since = new Date(Date.now() - LOGIN_WINDOW_MS).toISOString();
   const counts = await Promise.all(keys.map((k) => repo.countLoginFailures(k, since)));

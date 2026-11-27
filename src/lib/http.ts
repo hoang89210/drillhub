@@ -20,5 +20,3 @@ export function safe<A extends unknown[]>(fn: (...args: A) => Promise<Response>)
     }
   };
 }
-
-export const isIsoDateParam = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));

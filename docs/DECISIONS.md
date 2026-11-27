@@ -1,5 +1,10 @@
 # DECISIONS — bản trong repo (để Nga đối chiếu)
 
+> **Lịch sử (27/11/2026 17:10):** module khoan đã bỏ theo quyết định của anh Hoàng; code tương ứng đã gỡ ở M0
+> (còn trong tag `phase-0` … `phase-1.1`). Các mục dưới đây về Excel khoan / IoT / cảnh báo khoan / báo cáo ngày **không còn hiệu lực**.
+> Còn hiệu lực: phân quyền admin/manager/viewer (#1), email dry-run cho đến khi anh Hoàng duyệt (#9), các quy tắc bảo mật đăng nhập.
+> Kế hoạch mới: `plan.md` (PR #4).
+
 Nguồn gốc: `/workspace/shared/drillhub/DECISIONS.md` (lead Hoàng, mục 1–9, "Bổ sung 11:55", "Bổ sung 12:27").
 File này ghi **cách code đã hiện thực** từng quyết định + 8 mặc định được lead duyệt lúc 12:07 (xác nhận lại 12:27).
 Khi hai bên lệch nhau, file của lead thắng — báo Thọ để sửa code.

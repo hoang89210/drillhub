@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getRepository } from "@/lib/data";
+import { getAuthStore } from "@/lib/data";
 import { type Permission, can } from "./roles";
 import { SESSION_COOKIE, type Session, sessionSecret, verifySession } from "./session";
 
@@ -10,7 +10,7 @@ export async function currentSession(): Promise<Session | null> {
   const s = verifySession(jar.get(SESSION_COOKIE)?.value, sessionSecret());
   if (!s) return null;
   // Server-side logout: a revoked jti is rejected on every instance (Postgres) — QA PR2 #7.
-  const repo = await getRepository();
+  const repo = await getAuthStore();
   if (await repo.isSessionRevoked(s.jti)) return null;
   return s;
 }

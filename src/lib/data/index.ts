@@ -1,98 +1,50 @@
 import "server-only";
-import { generateSnapshot } from "@/lib/sim/seed";
-import { simulateIotTick } from "@/lib/sim/iot";
-import { todayBangkok } from "@/lib/util/dates";
-import { MemoryRepository } from "./memory";
-import { PostgresRepository } from "./postgres";
-import type { DrillRepository } from "./repository";
+import { Pool } from "pg";
+import { type AuthStore, MemoryAuthStore, PostgresAuthStore } from "./authStore";
+import { DbUnavailableError } from "./errors";
+import { pgPoolConfig } from "./pg";
+
+export { DbUnavailableError } from "./errors";
 
 /**
- * Repository factory — the single switch between data sources.
- *  - DATA_SOURCE=memory (default): SIMULATED Hanoi Metro Line 5 data, in memory, no DB needed.
- *  - DATA_SOURCE=postgres: Supabase schema `drill` via DATABASE_URL. ALL state (imports, sessions,
- *    alerts, IoT, reports, login limiter, revoked sessions) goes to Postgres. If the DB is not
- *    reachable the app REFUSES (DbUnavailableError -> HTTP 503 "DB_NOT_READY") — it never silently
- *    falls back to memory (QA PR2 bug 1).
- *  - Empty DB: the labelled is_demo simulated project is auto-seeded once (advisory lock,
- *    idempotent) when allowed — see demoSeedAllowed().
+ * Data source switch.
+ *  - DATA_SOURCE=memory (default): no DB needed; auth state in memory (single instance only).
+ *  - DATA_SOURCE=postgres: DATABASE_URL (drill_app via the pooler). Auth state in the existing
+ *    drill auth tables (login_attempt, revoked_session). DB down =>
+ *    DbUnavailableError => HTTP 503 DB_NOT_READY — never a silent fallback to memory.
  */
-const g = globalThis as unknown as { __drillRepo?: Promise<DrillRepository>; __pgRepo?: PostgresRepository };
-
-export class DbUnavailableError extends Error {
-  constructor(public readonly reason: string) {
-    super(`DB_NOT_READY: ${reason}`);
-    this.name = "DbUnavailableError";
-  }
-}
+const g = globalThis as unknown as { __authStore?: AuthStore; __pgPool?: Pool };
 
 export function dataSource(): "memory" | "postgres" {
   return process.env.DATA_SOURCE === "postgres" ? "postgres" : "memory";
 }
 
-export function repositoryMode(): "memory" | "postgres" {
-  return dataSource();
-}
-
-/**
- * DRILL_SEED_DEMO=1 force on, =0 force off; unset => on everywhere EXCEPT Vercel production
- * (VERCEL_ENV=production never auto-seeds unless explicitly DRILL_SEED_DEMO=1).
- */
-export function demoSeedAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (env.DRILL_SEED_DEMO === "1") return true;
-  if (env.DRILL_SEED_DEMO === "0") return false;
-  return env.VERCEL_ENV !== "production";
-}
-
-function pgErrorCode(e: unknown): string {
-  const c = (e as { code?: unknown })?.code;
-  return typeof c === "string" && /^[A-Z0-9_]{2,20}$/.test(c) ? c : "connect_failed";
-}
-
-async function openPostgres(): Promise<DrillRepository> {
-  if (!process.env.DATABASE_URL) throw new DbUnavailableError("not_configured");
-  if (!g.__pgRepo) {
-    g.__pgRepo = PostgresRepository.create({ connectionString: process.env.DATABASE_URL, schema: process.env.DB_SCHEMA || "drill", projectCode: process.env.DRILL_PROJECT_CODE || undefined });
-  }
-  const repo = g.__pgRepo;
-  try {
-    if (!(await repo.hasProject())) {
-      await repo.ping(); // distinguishes "unreachable" from "empty"
-      if (!demoSeedAllowed()) throw new DbUnavailableError("no_project");
-      await repo.seedProject(generateSnapshot({ asOf: todayBangkok(), now: new Date() }), { onlyIfEmpty: true });
-      if (!(await repo.hasProject())) throw new DbUnavailableError("no_project");
-      console.log("[db] seeded SIMULATED demo project (is_demo=true)");
+/** The shared pool (postgres mode only). Throws DbUnavailableError when DATABASE_URL is missing. */
+export function getPool(): Pool {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new DbUnavailableError("not_configured");
+  if (!g.__pgPool) {
+    try {
+      g.__pgPool = new Pool(pgPoolConfig({ connectionString: url }));
+    } catch {
+      throw new DbUnavailableError("bad_url");
     }
-  } catch (e) {
-    if (e instanceof DbUnavailableError) throw e;
-    console.error("[db] not ready:", pgErrorCode(e));
-    throw new DbUnavailableError(pgErrorCode(e));
+    g.__pgPool.on("error", () => undefined);
   }
-  return repo;
+  return g.__pgPool;
 }
 
-export function getRepository(): Promise<DrillRepository> {
-  if (!g.__drillRepo) {
-    g.__drillRepo = (async (): Promise<DrillRepository> => {
-      if (dataSource() === "postgres") return openPostgres();
-      return new MemoryRepository(generateSnapshot({ asOf: todayBangkok(), now: new Date() }));
-    })().catch((e) => {
-      g.__drillRepo = undefined; // retry on the next request
-      throw e;
-    });
+export async function getAuthStore(): Promise<AuthStore> {
+  if (!g.__authStore) {
+    g.__authStore = dataSource() === "postgres" ? new PostgresAuthStore(getPool(), process.env.DB_SCHEMA || "drill") : new MemoryAuthStore();
   }
-  return g.__drillRepo;
+  return g.__authStore;
 }
 
-/** Snapshot with the simulated IoT caught up to "now" (lazy tick) — demo project, demo rigs only. */
-export async function getLiveSnapshot(now: Date = new Date()) {
-  const repo = await getRepository();
-  let snap = await repo.getSnapshot();
-  if (snap.project.isDemo) {
-    const fresh = simulateIotTick(snap, now);
-    if (fresh.length) {
-      await repo.addIotReadings(fresh);
-      snap = await repo.getSnapshot();
-    }
-  }
-  return { repo, snap };
+/** Test helper: forget cached store/pool (env changes between tests). */
+export async function resetDataLayerForTests() {
+  const pool = g.__pgPool;
+  g.__authStore = undefined;
+  g.__pgPool = undefined;
+  await pool?.end().catch(() => undefined);
 }

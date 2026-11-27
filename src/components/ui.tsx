@@ -31,36 +31,6 @@ export function Panel({ title, children, right, className = "" }: { title: strin
   );
 }
 
-const SEV: Record<string, string> = {
-  critical: "bg-red-500/15 text-red-300 border border-red-500/30",
-  warning: "bg-amber-500/15 text-amber-300 border border-amber-500/30",
-  info: "bg-sky-500/15 text-sky-300 border border-sky-500/30",
-};
-const SEV_LABEL: Record<string, string> = { critical: "Nghiêm trọng", warning: "Cảnh báo", info: "Lưu ý" };
-
-export function SeverityBadge({ s }: { s: string }) {
-  return <span className={`badge shrink-0 ${SEV[s] ?? ""}`}>{SEV_LABEL[s] ?? s}</span>;
-}
-
-const STATUS: Record<string, [string, string]> = {
-  done: ["Xong", "bg-emerald-500/15 text-emerald-300"],
-  in_progress: ["Đang khoan", "bg-sky-500/15 text-sky-300"],
-  not_started: ["Chưa khoan", "bg-slate-500/20 text-slate-300"],
-};
-export function HoleStatusBadge({ s }: { s: string }) {
-  const [label, cls] = STATUS[s] ?? [s, ""];
-  return <span className={`badge ${cls}`}>{label}</span>;
-}
-
-export const RIG_STATUS_LABEL: Record<string, string> = {
-  drilling: "Đang khoan",
-  idle: "Chờ",
-  down: "Hỏng",
-  moving: "Di chuyển",
-  offline: "Mất kết nối",
-  maintenance: "Bảo dưỡng",
-};
-
 export function fmt(n: number | null | undefined, digits = 1): string {
   if (n == null || Number.isNaN(n)) return "—";
   return n.toLocaleString("vi-VN", { maximumFractionDigits: digits });

@@ -1,6 +1,6 @@
 import "server-only";
 import { Pool } from "pg";
-import { pgPoolConfig } from "./postgres";
+import { pgPoolConfig } from "./pg";
 
 export interface DbCheck {
   dbOk: boolean;
@@ -44,12 +44,13 @@ function code(e: unknown): string {
   return "unknown";
 }
 
-let cache: { at: number; v: DbCheck } | null = null;
+let cache: { at: number; key: string; v: DbCheck } | null = null;
 
 /** `select 1, current_user, search_path` + schema/PostGIS probe, ~4 s budget, cached 10 s. No row data. */
 export async function checkDb(): Promise<DbCheck> {
-  if (cache && Date.now() - cache.at < 10_000) return cache.v;
   const schema = process.env.DB_SCHEMA || "drill";
+  const key = `${process.env.DATABASE_URL ?? ""}|${schema}`;
+  if (cache && cache.key === key && Date.now() - cache.at < 10_000) return cache.v;
   const base = { dataSource: process.env.DATA_SOURCE === "postgres" ? "postgres" : "memory", schema };
   const url = process.env.DATABASE_URL;
   let v: DbCheck;
@@ -76,6 +77,6 @@ export async function checkDb(): Promise<DbCheck> {
       pool?.end().catch(() => undefined);
     }
   }
-  cache = { at: Date.now(), v };
+  cache = { at: Date.now(), key, v };
   return v;
 }

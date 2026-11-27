@@ -21,7 +21,7 @@ export default function LoginForm() {
         setBusy(false);
         if (res.ok) {
           const next = new URLSearchParams(window.location.search).get("next");
-          window.location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+          window.location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
         } else {
           const body = await res.json().catch(() => ({}));
           setError(body.message ?? "Đăng nhập thất bại.");
