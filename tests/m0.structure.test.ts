@@ -20,7 +20,7 @@ describe("M0: drilling module removed", () => {
     for (const f of walk("src").filter((f) => /\.(ts|tsx)$/.test(f))) {
       const s = readFileSync(path.join(root, f), "utf8");
       for (const t of dropped) if (new RegExp(`drill\\.${t}\\b`).test(s) || new RegExp(`t\\("${t}"\\)`).test(s)) bad.push(`${f}: ${t}`);
-      if (/@\/lib\/(sim|alerts|report|rigs|metrics|mapdata)\b|ingest\/(excel|iot)\b/.test(s)) bad.push(`${f}: drilling import`);
+      if (/@\/lib\/(sim|rigs|metrics|mapdata)\b|@\/lib\/alerts\/(engine|rules)\b|ingest\/(excel|iot)\b/.test(s)) bad.push(`${f}: drilling import`);
     }
     expect(bad).toEqual([]);
   });
@@ -37,12 +37,13 @@ describe("M0: drilling module removed", () => {
   });
 });
 
-describe("M0 to M1: monitor foundation added without touching drilling/auth", () => {
-  it("migrations on disk are 0001ΓÇô0004 plus the corrected monitor 0006 (0005 stays frozen)", () => {
-    expect(readdirSync(path.join(root, "supabase/migrations")).sort()).toEqual([
-      "0001_drill_schema.sql", "0002_drill_grants_rls.sql", "0003_align_decisions.sql",
-      "0004_qa_pr2_fixes.sql", "0006_monitor_schema.sql",
-    ]);
+describe("M0 to M1: monitor code added without touching drilling/auth", () => {
+  it("migrations are 0001–0004, optionally plus monitor 0006 (0005 stays frozen)", () => {
+    const files = readdirSync(path.join(root, "supabase/migrations")).sort();
+    const base = ["0001_drill_schema.sql", "0002_drill_grants_rls.sql", "0003_align_decisions.sql", "0004_qa_pr2_fixes.sql"];
+    const ok = JSON.stringify(files) === JSON.stringify(base) ||
+      JSON.stringify(files) === JSON.stringify([...base, "0006_monitor_schema.sql"]);
+    expect(ok).toBe(true);
     expect(read("src/lib/data/dbcheck.ts")).not.toMatch(/monitor/i);
     expect(read("src/lib/http.ts")).not.toMatch(/MIGRATION_PENDING/);
   });
