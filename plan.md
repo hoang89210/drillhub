@@ -1,6 +1,6 @@
 # DrillHub — kế hoạch tổng (bản pivot quan trắc)
 
-> Bản nháp 27/11/2026, 17:00 ICT (Asia/Bangkok). **Chưa chốt, chưa giao việc.**
+> Bản nháp 27/11/2026, cập nhật 17:15 ICT (Asia/Bangkok): bỏ hẳn module khoan, build mới theo quan trắc. **Chưa giao việc.**
 > Hiện trạng đóng băng: [`docs/NHAT_KY.md`](docs/NHAT_KY.md).
 > Merge vào `main` và mọi thay đổi production vẫn cần anh Hoàng duyệt.
 
@@ -22,7 +22,7 @@ Tài liệu họ gửi (Excel làm việc + *Báo cáo quan trắc tổng hợp 
 
 Phase 0–1 hiện tại (máy khoan, hố khoan, ca khoan, IoT rig, geofence, báo cáo ngày khoan) **không khớp** việc này. Schema `rig` / `borehole` / `drill_session` không chứa được điểm đo inclinometer, mốc toàn đạc, giếng nước, vết nứt, kingpost, hệ văng chống.
 
-**Định vị lại:** DrillHub trước hết là phần mềm **báo cáo và giám sát quan trắc địa kỹ thuật** cho nhà thầu quan trắc Việt Nam, khớp mẫu báo cáo và tiêu chuẩn TCVN/AASHTO/ASTM họ đang dùng. Tham khảo giao diện MissionOS (Maxwell), nhưng hẹp hơn: đúng việc của TGKT Miền Bắc trước, chưa làm 3D/AGS4. Module khoan Phase 0–1 giữ nguyên, ẩn với khách này, mở lại khi có nhu cầu.
+**Định vị lại:** DrillHub trước hết là phần mềm **báo cáo và giám sát quan trắc địa kỹ thuật** cho nhà thầu quan trắc Việt Nam, khớp mẫu báo cáo và tiêu chuẩn TCVN/AASHTO/ASTM họ đang dùng. Tham khảo giao diện MissionOS (Maxwell), nhưng hẹp hơn: đúng việc của TGKT Miền Bắc trước, chưa làm 3D/AGS4. **Quyết định 27/11 17:10 (anh Hoàng):** khách không làm khoan, nên **bỏ hẳn module khoan** (metric, dữ liệu, màn hình máy khoan/hố khoan/IoT rig/geofence). Build lại hoàn toàn theo mô hình quan trắc. Chỉ giữ hạ tầng dùng chung: Next.js/Vercel, Supabase, đăng nhập/phân quyền, giới hạn đăng nhập, cơ chế email/cron, khung import Excel.
 
 Giá trị bán được ngay: giảm giờ công làm báo cáo, hết lỗi chép số, cảnh báo vượt ngưỡng trong ngày đo, một nơi để Coteccons / Core Asia / CĐT xem tiến độ ổn định hố đào.
 
@@ -102,7 +102,7 @@ MVP đạt khi hệ thống nạp workbook, tính lại các số này, và xu�
 
 ## 5. Mô hình dữ liệu đề xuất (module quan trắc)
 
-Schema mới, ví dụ `monitor` (tách khỏi `drill` đang phục vụ demo khoan, để không trộn dữ liệu). Không đụng `amc_*`.
+Schema mới `monitor`. Schema `drill` cũ sẽ được gỡ (bảng nghiệp vụ khoan + dữ liệu demo) sau khi anh Hoàng duyệt đúng phạm vi xoá; bảng tài khoản/phiên/giới hạn đăng nhập chuyển sang schema mới hoặc giữ lại. Không đụng `amc_*`.
 
 - `project`, `stakeholder`, `standard_ref` — thông tin bìa báo cáo.
 - `instrument_type` — inclinometer, prism (đỉnh tường), settlement, piezometer, crack_gauge, crane_base, crane_tilt, kingpost_tilt, strut, …
@@ -125,29 +125,27 @@ Luật mặc định (lấy từ file, chỉnh được): như bảng mục 3.1.
 
 | Phase | Trọng tâm | Trạng thái | Tag |
 |---|---|---|---|
-| 0 | Excel khoan + dashboard + cảnh báo + báo cáo ngày | **Xong** 27/11/2026. Đóng băng. | `phase-0` … `phase-0.2` |
-| 1 | IoT máy khoan + bản đồ + geofence + trang máy | **Xong** 27/11/2026. Đóng băng. | `phase-1`, `phase-1.1` |
-| 1.5 | Trang admin nguồn dữ liệu IoT/Excel (module khoan) | **Tạm dừng.** PR #3 mở, chưa test, chưa merge, 0005 chưa apply. | `phase-1.5` (trên nhánh) |
-| **2** | **MVP quan trắc cho TGKT Miền Bắc** (nhập Excel 12 sheet → tính Δ → ngưỡng → dashboard → xuất báo cáo) | **Đề xuất, chờ chốt.** | `phase-2` |
-| 3 | Nhập liệu hiện trường, ảnh vết nứt, offline, nhiều dự án của cùng khách | Chưa bắt đầu | `phase-3` |
-| 4 | Cổng xem cho TVGS / CĐT / nhà thầu thi công; phân quyền theo dự án | Chưa bắt đầu | `phase-4` |
-| 5 | Module khoan (Phase 0–1) mở lại nếu khách cần; log hố, AGS4, mặt cắt | Để sau | `phase-5` |
-| 6 | Kết nối thiết bị tự ghi (inclinometer / IoT) nếu khách có | Để sau, phụ thuộc khảo sát | `phase-6` |
+| 0–1 (cũ) | Module khoan: Excel khoan, IoT rig, bản đồ, geofence | **Bỏ** theo quyết định 27/11 17:10. Code giữ trong lịch sử Git (tag `phase-0` … `phase-1.1`) để tham khảo, gỡ khỏi `main`. | — |
+| 1.5 (cũ) | Admin nguồn dữ liệu cho module khoan | **Bỏ.** Đóng PR #3; chỉ lấy lại ý tưởng/khung upload + lịch sử import khi làm Phase 2. | — |
+| **M0** | Dọn nền: gỡ module khoan khỏi code, gỡ schema/dữ liệu `drill` trên DB (sau khi duyệt), dựng khung schema `monitor` | Chờ chốt | `m0` |
+| **M1** | **MVP quan trắc cho TGKT Miền Bắc**: nhập Excel 12 sheet → tính Δ → ngưỡng → dashboard → xuất báo cáo | Chờ chốt | `m1` |
+| M2 | Nhập liệu hiện trường, ảnh vết nứt, offline, nhiều dự án của cùng khách | Chưa bắt đầu | `m2` |
+| M3 | Cổng xem cho TVGS / CĐT / nhà thầu thi công; phân quyền theo dự án | Chưa bắt đầu | `m3` |
+| M4 | Kết nối thiết bị tự ghi (inclinometer / IoT quan trắc) nếu khách có | Để sau | `m4` |
 
-### Phase 0 và Phase 1 — đã xong, đóng băng
+### M0 — Dọn nền (khoảng 1–2 ngày)
 
-Giữ nguyên trên `main` (SHA `3535431`), production https://drillhub-nu.vercel.app, dữ liệu demo Metro Line 5. Không phát triển thêm cho đến khi plan mới được chốt và lead ra lệnh. Chi tiết kỹ thuật cũ vẫn đúng với module khoan; không lặp lại ở đây.
+- Code: xoá trang/API/luật cảnh báo/simulator/báo cáo ngày của module khoan. Giữ đăng nhập, phân quyền, rate-limit, logout, health, khung email/cron, khung import.
+- DB: gỡ bảng nghiệp vụ khoan và dữ liệu demo Metro Line 5 trong schema `drill` **chỉ khi anh Hoàng duyệt đúng phạm vi** (xem `docs/NHAT_KY.md`). Không đụng `amc_*`.
+- Vercel: bỏ cron `iot-tick`; cron báo cáo đổi sang báo cáo quan trắc ở M1.
+- Production: trong lúc dọn, trang chủ hiện "Đang chuyển sang DrillHub Quan trắc".
 
-### Phase 1.5 — tạm dừng
-
-PR #3: `/admin/data-sources` (IoT + Excel), `test-data/`, sửa 3 P1. Có thể **tái sử dụng** phần upload Excel, lịch sử import, phân quyền admin cho Phase 2, nhưng schema và mapping phải viết lại cho workbook quan trắc. Quyết định giữ, cherry-pick, hay để PR #3 đóng sau khi chốt plan.
-
-### Phase 2 — MVP quan trắc (đề xuất 4 tuần sau khi chốt)
+### M1 — MVP quan trắc (đề xuất 4 tuần sau M0)
 
 Mục tiêu: lấy đúng workbook của dự án Nguyễn Trãi, dựng lại được báo cáo tháng 7 và một báo cáo chu kỳ gần nhất, chạy song song 1–2 chu kỳ thật.
 
 **Tuần 1 — Nền tảng + import**
-- Tạo schema `monitor`, migration riêng, RLS, role app. Không đụng `drill` và `amc_*`.
+- Hoàn thiện schema `monitor`, migration, RLS, role app. Không đụng `amc_*`.
 - Parser 12 sheet: nhận diện dòng «Chu kỳ N – ngày», điểm đo, đơn vị, ô ngày bị lỗi, dòng ghi chú.
 - Lưu file gốc theo batch; báo lỗi theo sheet / dòng / ô.
 - Seed dự án Nguyễn Trãi từ workbook (bản khách gửi, không commit file gốc).
@@ -170,15 +168,15 @@ Mục tiêu: lấy đúng workbook của dự án Nguyễn Trãi, dựng lại �
 - Đo giờ công làm báo cáo so với cách cũ; đếm lỗi parser; chỉnh mapping.
 - Tiêu chí xong: xuất được báo cáo tháng/chu kỳ mà phụ trách quan trắc nhận là dùng được, không phải đánh lại bảng.
 
-### Phase 3 trở đi — chỉ phác, chưa ước lượng
+### M2 trở đi — chỉ phác, chưa ước lượng
 
-Nhập trực tiếp trên web/điện thoại tại hiện trường (kể cả mất sóng), chụp ảnh vết nứt, nhiều công trình song song, cổng xem cho TVGS/CĐT, rồi mới tính module khoan và thiết bị tự ghi.
+Nhập trực tiếp trên web/điện thoại tại hiện trường (kể cả mất sóng), chụp ảnh vết nứt, nhiều công trình song song, cổng xem cho TVGS/CĐT, rồi mới tính thiết bị tự ghi.
 
 ---
 
-## 7. Việc cố ý không làm trong Phase 2
+## 7. Việc cố ý không làm trong M0–M1
 
-- Không merge PR #3, không apply 0005, không phát triển thêm module khoan, trừ khi bản chốt nói rõ tái sử dụng phần nào.
+- Không merge PR #3, không apply 0005, không phát triển gì thêm cho module khoan.
 - Không force-push để xoá hash mật khẩu cũ, trừ khi anh Hoàng quyết.
 - Không commit file Excel/PDF của khách lên Git.
 - Không bật email thật cho người ngoài, chưa có domain Resend.
@@ -198,14 +196,13 @@ Nhập trực tiếp trên web/điện thoại tại hiện trường (kể cả
 6. Kingpost mới có 1 kỳ (09/07), B2 mới mở chưa có số — MVP tuần 1–3 có cần xuất hai hạng mục này không, hay chỉ lưu và để trống trong báo cáo?
 7. Hệ văng chống dùng lưới tọa độ nào? Có file quy đổi sang VN-2000 không?
 8. Khách đang quan trắc bao nhiêu công trình song song? Có muốn xem nhiều dự án trong Phase 2 không, hay chỉ Nguyễn Trãi?
-9. Module khoan trên production: ẩn hẳn với khách này, hay giữ demo riêng?
-10. PR #3: giữ để lấy lại phần upload, hay đóng và làm import quan trắc trên nhánh mới?
+9. Tên sản phẩm có giữ "DrillHub" không, khi không còn làm khoan?
 
 ---
 
 ## 9. Cách làm việc sau khi chốt
 
 1. Anh Hoàng duyệt hoặc sửa `plan.md` này (nhánh `docs/plan-quan-trac-tgktmb`).
-2. Lead cập nhật file, merge khi được duyệt, rồi mới giao việc cho Thọ / Sa / Nga theo từng tuần Phase 2.
+2. Lead cập nhật file, merge khi được duyệt, rồi mới giao việc cho Thọ / Sa / Nga theo M0 rồi từng tuần M1.
 3. Mỗi hết phase vẫn đẩy Git một lần, gắn tag, cập nhật bảng ở mục 6.
 4. Routine báo cáo giờ chỉ bật lại khi team trở lại code.
