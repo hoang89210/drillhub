@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/server";
 import { jsonError, safe } from "@/lib/http";
 import { dataSource } from "@/lib/data";
-import { submitManualEntry, type ManualReading } from "@/lib/monitor/server";
+import { submitManualEntry } from "@/lib/monitor/server";
 import { MAX_UPLOAD_BYTES } from "@/lib/ingest/fileGuard";
-import type { ManualEntryInput } from "@/lib/monitor/manualEntry";
+import type { ManualEntryInput, ManualReading } from "@/lib/monitor/manualEntry";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

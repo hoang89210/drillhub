@@ -38,14 +38,18 @@ export default function FieldTools({ initialProjectId }: { initialProjectId?: st
       .catch(() => setMessage("Không tải được điểm đo."));
   }, [projectId]);
 
-  const loadAttachments = async () => {
-    if (!instrumentId) return;
-    const r = await fetch(`/api/monitor/attachments?instrumentId=${instrumentId}`);
-    const d = await r.json().catch(() => ({}));
-    setAttachments(d.attachments ?? []);
-  };
-
-  useEffect(() => { void loadAttachments(); }, [instrumentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!instrumentId) {
+      queueMicrotask(() => setAttachments([]));
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/monitor/attachments?instrumentId=${instrumentId}`)
+      .then((r) => r.json())
+      .then((d) => { if (!cancelled) setAttachments(d.attachments ?? []); })
+      .catch(() => { if (!cancelled) setAttachments([]); });
+    return () => { cancelled = true; };
+  }, [instrumentId]);
 
   const uploadPhoto = async () => {
     if (!photo || !projectId || !instrumentId) return;
@@ -55,7 +59,11 @@ export default function FieldTools({ initialProjectId }: { initialProjectId?: st
     const r = await fetch("/api/monitor/attachments", { method: "POST", body: fd });
     const d = await r.json().catch(() => ({}));
     setMessage(r.ok ? `Đã lưu ảnh ${d.sha256?.slice(0, 12)}…` : (d.message ?? "Lỗi_upload"));
-    if (r.ok) { setPhoto(null); setPhotoNote(""); void loadAttachments(); }
+    if (r.ok) {
+      setPhoto(null); setPhotoNote("");
+      const list = await fetch(`/api/monitor/attachments?instrumentId=${instrumentId}`).then((x) => x.json()).catch(() => ({}));
+      setAttachments(list.attachments ?? []);
+    }
   };
 
   const submitIncl = async () => {

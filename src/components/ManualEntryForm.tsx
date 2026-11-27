@@ -47,7 +47,7 @@ export default function ManualEntryForm({ initialProjectId }: { initialProjectId
   };
 
   useEffect(() => {
-    setPending(listEntries().length);
+    queueMicrotask(() => setPending(listEntries().length));
     const onOnline = () => { void replay(); };
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);

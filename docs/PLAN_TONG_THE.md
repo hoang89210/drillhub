@@ -290,7 +290,7 @@ Form (M2) ───────────────────────�
 | Phase 0–1, 1.5 cũ | Module khoan | — | `phase-0` … `phase-1.5` | **Bỏ**, còn trong lịch sử Git |
 | **M0** | Dọn nền | 1–2 ngày | `m0` | **PR #5 đang mở**, chờ duyệt |
 | **M1** | MVP quan trắc cho TGKT Miền Bắc | 4 tuần | `m1` | Chưa bắt đầu |
-| M2 | Nhập hiện trường, ảnh, nhiều dự án, profile inclinometer, file máy đo | 3–4 tuần | `m2` | Batch 1 (nhập tay + nhiều dự án) xong |
+| M2 | Nhập hiện trường, ảnh, nhiều dự án, profile inclinometer, file máy đo | 3–4 tuần | `m2` | Batch 1+2 xong (QA local pass); tag `m2` chưa |
 | M3 | Cổng cho TVGS/CĐT, phân quyền theo dự án, email thật | khoảng 3 tuần | `m3` | Chưa ước lượng chắc |
 | M4 | Thiết bị tự động | chưa ước lượng | `m4` | Chỉ khi khách có thiết bị |
 
@@ -549,4 +549,5 @@ Sau mỗi việc: cập nhật mục 8 (nhật ký) của file này.
 | 27/11 (M1 QA) | Nhánh `feat/qa-m1-testplan`: TESTPLAN + RESULTS; golden NT-5 / INC-01 / M9 / Excel-mismatch **PASS** (31/31 qua `scripts/qa-run-m1.mts`); E2E **local PASS 10/10** (`supabase start` + dev server, không deploy); sửa 10 bug S1/S2 phát hiện khi E2E. E2E production/preview vẫn BLOCKED; tag `m1` HOLD chờ chốt ngưỡng. |
 | 27/11 (M2 batch 1) | Nhập tay 9 loại đo (`/entry`, `POST /api/monitor/measurements`) + nhiều dự án (`/projects`, API list/create, dashboard/entry nhận `?projectId=`). Unit + build xanh; E2E local **14/14**. Không deploy. Batch sau: ảnh/offline, profile INC, file máy. |
 | 27/11 (M2 batch 2 — DEV only) | Migration 0007 (`attachment`, `leveling_obs`, `control_point_value`, seed type `leveling`); ảnh vết nứt + offline queue (`/entry/field`, `src/lib/offline/queue.ts`); profile INC theo độ sâu (hệ số hiệu chuẩn do người dùng nhập, không tự bịa); CSV toàn đạc/bình sai; API HHMAPS + equipment. **Chưa chạy test** — chờ đổi model QA. |
+| 27/11 (M2 batch 2 — QA) | Test xong: tsc/lint/build PASS; 0007 → 27 bảng; golden 31/31; E2E local **23/23** (ảnh, INC scale/no-scale, equipment, leveling, CSV). Fix lint import + setState-in-effect. Merge `main` sau QA. Không deploy. |
 | 27/11 (lead duyệt) | Anh Hoàng duyệt merge stack M1 (T1–T9 + QA) vào `main` bằng merge commit. **Chưa deploy**: chưa áp migration production, chưa deploy Vercel; DIRECT_URL / VERCEL_TOKEN chưa được set trong shell. |
