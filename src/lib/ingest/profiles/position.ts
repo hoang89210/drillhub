@@ -55,6 +55,7 @@ export interface ParsedInstrument {
   zM?: number;
   pipeTopElevationM?: number;
   siteDatumOffsetM?: number;
+  heightM?: number;
   crs: string;
   sourceRef: string;
 }

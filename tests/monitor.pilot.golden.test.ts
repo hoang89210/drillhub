@@ -5,6 +5,7 @@ import { computePositionDeltas, type PositionObservation } from "../src/lib/moni
 import { parseWorkbook, type ParsedProfile } from "../src/lib/ingest/parseWorkbook";
 import type { PositionParseResult } from "../src/lib/ingest/profiles/position";
 import { loadWorkbook } from "../src/lib/ingest/workbook";
+import { buildImportPlan } from "../src/lib/monitor/importPlan";
 
 const pilotPath = process.env.PILOT_XLSX_PATH;
 
@@ -67,5 +68,22 @@ describe.skipIf(!pilotPath)("M1 golden: engine vs cached Excel (PILOT_XLSX_PATH)
     // Sheet 2's corrupted cells must be flagged, not silently parsed as numbers.
     const inc = result.profiles.find((p) => p.profile === "incl_summary") as Extract<ParsedProfile, { profile: "incl_summary" }>;
     expect(inc.issues.some((i) => i.code === "DATE_IN_NUMBER_CELL")).toBe(true);
+  });
+
+  it("builds a complete, placeholder-free import plan from the real workbook", async () => {
+    const bytes = new Uint8Array(await readFile(pilotPath!));
+    const loaded = await loadWorkbook(path.basename(pilotPath!), bytes);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    const parsed = parseWorkbook(loaded.workbook);
+    const plan = buildImportPlan(parsed, {
+      projectId: "22222222-2222-4222-8222-222222222222",
+      actor: "golden@synthetic.local", filename: path.basename(pilotPath!),
+      sha256: "b".repeat(64), sizeBytes: bytes.byteLength,
+      sheets: loaded.workbook.worksheets.map((w) => ({ name: w.name, state: w.state, rowCount: w.rowCount, columnCount: w.columnCount })),
+    });
+    expect(plan.summary.rowsTotal).toBeGreaterThan(0);
+    expect(plan.summary.derivedRows).toBeGreaterThan(0);
+    for (const s of plan.statements) expect(s.text).not.toMatch(/\$(P|T|N|D|B|V|C|I)\b/);
   });
 });
