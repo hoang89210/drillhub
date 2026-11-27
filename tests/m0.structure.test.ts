@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MONITOR_TABLES } from "@/lib/monitor/schema";
 
 const root = path.resolve(__dirname, "..");
 const read = (p: string) => readFileSync(path.join(root, p), "utf8");
@@ -10,7 +9,6 @@ const walk = (dir: string): string[] =>
     const rel = path.join(dir, f);
     return statSync(path.join(root, rel)).isDirectory() ? walk(rel) : [rel];
   });
-const MIG = "supabase/migrations/0006_monitor_schema.sql";
 
 describe("M0: drilling module removed", () => {
   it("vercel.json schedules no cron (iot-tick and daily-report removed)", () => {
@@ -39,23 +37,14 @@ describe("M0: drilling module removed", () => {
   });
 });
 
-describe("migration 0006 (schema monitor)", () => {
-  const sql = read(MIG).replace(/--.*$/gm, ""); // code only (the header comment explains drill / amc_*)
-  it("creates exactly the tables the code expects", () => {
-    const created = [...sql.matchAll(/create table if not exists monitor\.(\w+)/g)].map((m) => m[1]).sort();
-    expect(created).toEqual([...MONITOR_TABLES].sort());
+describe("M0: no monitor-specific code in this PR (schema draft lives on feat/monitor-schema-draft)", () => {
+  it("no 0006 migration, no src/lib/monitor, no monitor flags in health/db", () => {
+    expect(existsSync(path.join(root, "supabase/migrations/0006_monitor_schema.sql"))).toBe(false);
+    expect(existsSync(path.join(root, "src/lib/monitor"))).toBe(false);
+    expect(read("src/lib/data/dbcheck.ts")).not.toMatch(/monitor/i);
+    expect(read("src/lib/http.ts")).not.toMatch(/MIGRATION_PENDING/);
   });
-  it("is idempotent-shaped, drill_app only, RLS forced, never touches drill / amc_*", () => {
-    expect(sql).toMatch(/^begin;/m);
-    expect(sql).toMatch(/^commit;/m);
-    expect(sql).not.toMatch(/create table (?!if not exists)/i);
-    expect(sql).not.toMatch(/create (unique )?index (?!if not exists)/i);
-    expect(sql).toContain("grant usage on schema monitor to drill_app");
-    expect(sql).toContain("force row level security");
-    expect(sql).toContain("create policy drill_app_all on monitor.%I for all to drill_app");
-    expect(sql).toContain("revoke all on all tables in schema monitor from %I");
-    expect(sql).not.toMatch(/\bdrill\.\w+/);
-    expect(sql).not.toMatch(/amc_/i);
-    expect(sql).not.toMatch(/\bdrop table\b/i);
+  it("migrations on disk are only 0001–0004", () => {
+    expect(readdirSync(path.join(root, "supabase/migrations")).sort()).toEqual(["0001_drill_schema.sql", "0002_drill_grants_rls.sql", "0003_align_decisions.sql", "0004_qa_pr2_fixes.sql"]);
   });
 });

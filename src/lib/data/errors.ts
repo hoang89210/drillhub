@@ -5,11 +5,3 @@ export class DbUnavailableError extends Error {
     this.name = "DbUnavailableError";
   }
 }
-
-/** A write needs tables from a migration Sa has not applied yet => HTTP 503 MIGRATION_PENDING. */
-export class MigrationPendingError extends Error {
-  constructor(public readonly migration: string) {
-    super(`MIGRATION_PENDING: ${migration}`);
-    this.name = "MigrationPendingError";
-  }
-}

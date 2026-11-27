@@ -94,17 +94,15 @@ describe("DB down / not configured never fakes success", () => {
     expect(err.name).toBe("DbUnavailableError");
     expect(String(err.message)).not.toContain("secret-pw");
   });
-  it("safe(): DbUnavailableError => 503 DB_NOT_READY, MigrationPendingError => 503 MIGRATION_PENDING, other => 500 generic", async () => {
+  it("safe(): DbUnavailableError => 503 DB_NOT_READY, other => 500 generic", async () => {
     const { safe } = await import("@/lib/http");
-    const { DbUnavailableError, MigrationPendingError } = await import("@/lib/data/errors");
+    const { DbUnavailableError } = await import("@/lib/data/errors");
     const r1 = await safe(async () => { throw new DbUnavailableError("timeout"); })();
     expect([r1.status, (await r1.json()).error]).toEqual([503, "DB_NOT_READY"]);
-    const r2 = await safe(async () => { throw new MigrationPendingError("0006_monitor_schema"); })();
-    expect([r2.status, (await r2.json()).error, r2.headers.get("retry-after")]).toEqual([503, "MIGRATION_PENDING", "300"]);
-    const r3 = await safe(async () => { throw new Error("select * from secret"); })();
-    const b3 = await r3.json();
-    expect(r3.status).toBe(500);
-    expect(JSON.stringify(b3)).not.toContain("secret");
+    const r2 = await safe(async () => { throw new Error("select * from secret"); })();
+    const b2 = await r2.json();
+    expect(r2.status).toBe(500);
+    expect(JSON.stringify(b2)).not.toContain("secret");
   });
 });
 

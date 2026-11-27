@@ -4,13 +4,13 @@ import { type AuthStore, MemoryAuthStore, PostgresAuthStore } from "./authStore"
 import { DbUnavailableError } from "./errors";
 import { pgPoolConfig } from "./pg";
 
-export { DbUnavailableError, MigrationPendingError } from "./errors";
+export { DbUnavailableError } from "./errors";
 
 /**
  * Data source switch.
  *  - DATA_SOURCE=memory (default): no DB needed; auth state in memory (single instance only).
  *  - DATA_SOURCE=postgres: DATABASE_URL (drill_app via the pooler). Auth state in the existing
- *    drill auth tables; monitoring data in schema `monitor` (migration 0006). DB down =>
+ *    drill auth tables (login_attempt, revoked_session). DB down =>
  *    DbUnavailableError => HTTP 503 DB_NOT_READY — never a silent fallback to memory.
  */
 const g = globalThis as unknown as { __authStore?: AuthStore; __pgPool?: Pool };

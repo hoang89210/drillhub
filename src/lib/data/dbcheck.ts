@@ -1,6 +1,5 @@
 import "server-only";
 import { Pool } from "pg";
-import { MONITOR_MIGRATION, MONITOR_SCHEMA, MONITOR_TABLES } from "@/lib/monitor/schema";
 import { pgPoolConfig } from "./pg";
 
 export interface DbCheck {
@@ -14,10 +13,6 @@ export interface DbCheck {
   postgis?: string | null;
   /** 0004 applied? (login_attempt + revoked_session exist) — false => limiter/logout revocation disabled. */
   migration0004?: boolean;
-  /** Monitoring schema (0006) applied? false => monitor pages show "chờ migration", monitor writes 503 MIGRATION_PENDING. */
-  migrationMonitor?: boolean;
-  monitorMigration?: string;
-  monitorTables?: number;
   latencyMs?: number;
   /** Sanitized: SQLSTATE / Node error code / "timeout" / "not_configured" — never the URL or password. */
   errorCode?: string;
@@ -70,12 +65,11 @@ export async function checkDb(): Promise<DbCheck> {
         `select 1 as one, current_user as u, current_setting('search_path') as sp,
                 (select count(*)::int from pg_catalog.pg_tables where schemaname = $1) as n,
                 (select extversion from pg_catalog.pg_extension where extname = 'postgis') as postgis,
-                (to_regclass($1 || '.login_attempt') is not null and to_regclass($1 || '.revoked_session') is not null) as m4,
-                (select count(*)::int from unnest($3::text[]) as t where to_regclass($2 || '.' || t) is not null) as mon`,
-        [schema, MONITOR_SCHEMA, [...MONITOR_TABLES]],
+                (to_regclass($1 || '.login_attempt') is not null and to_regclass($1 || '.revoked_session') is not null) as m4`,
+        [schema],
       );
       const row = r.rows[0];
-      v = { ...base, dbOk: row.one === 1, configured: true, currentUser: row.u, searchPath: row.sp, schemaTables: row.n, postgis: row.postgis, migration0004: row.m4, migrationMonitor: row.mon === MONITOR_TABLES.length, monitorMigration: MONITOR_MIGRATION, monitorTables: row.mon, latencyMs: Date.now() - t0 };
+      v = { ...base, dbOk: row.one === 1, configured: true, currentUser: row.u, searchPath: row.sp, schemaTables: row.n, postgis: row.postgis, migration0004: row.m4, latencyMs: Date.now() - t0 };
     } catch (e) {
       const c = code(e);
       v = { ...base, dbOk: false, configured: true, latencyMs: Date.now() - t0, errorCode: c, errorHint: HINTS[c] };
