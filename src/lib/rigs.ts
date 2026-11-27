@@ -34,7 +34,7 @@ export function statusTimeline(iot: IotReading[], rigCode: string, from: Date, t
   let cursor = fromMs;
   for (let i = 0; i < rs.length; i++) {
     const r = rs[i];
-    const status = r.s ?? prevStatus;
+    const status: TimelineStatus = r.s ?? prevStatus;
     prevStatus = status;
     const next = rs[i + 1]?.t ?? toMs;
     if (r.t > cursor) push("no_data", cursor, r.t);
