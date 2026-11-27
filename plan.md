@@ -18,7 +18,8 @@ banner trên mọi trang); lớp ingest tách biệt để thay bằng dữ li�
 | Phase | Trọng tâm | Trạng thái | Git tag |
 |---|---|---|---|
 | 0 | Excel + dashboard + cảnh báo + báo cáo ngày | **Xong** (27/11/2026) | `phase-0` |
-| 1 | IoT + bản đồ vệ tinh + geofence + trang máy khoan | **Xong** (27/11/2026; chờ Nga chạy lại case IoT trên preview) | `phase-1` |
+| 1 | IoT + bản đồ vệ tinh + geofence + trang máy khoan | **Xong** (27/11/2026; Nga GO phase-1.1, IoT preview 116 case / 0 fail) | `phase-1`, `phase-1.1` |
+| 1.5 | Quản trị nguồn dữ liệu (admin): thiết bị IoT + khoá API, ánh xạ cột Excel, lịch sử nhập; test-data; sửa P1 của Nga | **Xong code** (27/11/2026; chờ Sa áp dụng 0005, Nga test lại) | `phase-1.5` |
 | 2 | Địa kỹ thuật: log hố khoan, AGS4, mặt cắt / địa tầng 3D | Chưa bắt đầu | `phase-2` |
 | 3 | SaaS nhiều khách, app hiện trường, AI tóm tắt | Chưa bắt đầu | `phase-3` |
 
@@ -31,7 +32,7 @@ Phạm vi:
 - 8 luật cảnh báo cấu hình được (chậm tiến độ, máy dừng, core recovery thấp, RQD thấp, SPT bất thường, vượt độ sâu thiết kế,
   mất IoT, ra ngoài geofence), dedupe theo khoá, open → ack → resolved, tắt luật ⇒ tự đóng cảnh báo.
 - Báo cáo ngày: trang + email HTML + CSV, 18:00 Asia/Bangkok qua Vercel Cron, nút "Gửi thử"; mặc định dry-run.
-- Đăng nhập + phân quyền admin/manager/viewer, tài khoản demo; Postgres thật trên preview (`DATA_SOURCE=postgres`), migrations 0001–0004.
+- Đăng nhập + phân quyền admin/manager/viewer, tài khoản demo; Postgres thật trên preview (`DATA_SOURCE=postgres`), migrations 0001–0004 (0005 ở Phase 1.5).
 Tiêu chí xong (MVP): preview chạy với dữ liệu giả lập + tài khoản demo; unit test logic cảnh báo + parser Excel xanh; Nga test E2E;
 các lỗi QA PR#2 ưu tiên ("Bổ sung 12:27") đã sửa. Tiêu chí kinh doanh (đề xuất): EPC nhận báo cáo ngày tự động 2 tuần liên tục không ai sửa tay.
 
@@ -52,7 +53,24 @@ Tiêu chí xong: số liệu máy trong báo cáo ngày khớp IoT không cần 
 - `POST /api/alerts/ack` + nút xác nhận ở trang cảnh báo và trang máy; đánh giá lại không mở trùng cảnh báo đã ack.
 - Postgres adapter chạy đủ (import, cảnh báo, IoT, phiên đăng nhập, giới hạn đăng nhập); integration test chạy trong gate khi có PG cục bộ.
 - Bộ case IoT của Nga: 112 case, 0 FAIL trên PG cục bộ — `docs/qa/iot-cases-local-pg.md`.
-Còn lại: Nga chạy lại trên preview sau khi Sa áp dụng 0004.
+Kết quả: Nga GO `phase-0.2` + `phase-1.1`; IoT trên preview 116 case, 0 FAIL (sau khi Sa áp dụng 0004).
+
+### Phase 1.5 — Quản trị nguồn dữ liệu (admin) — **XONG CODE, chờ 0005 + Nga test lại**
+Nhánh `feat/admin-data-sources` (từ `feat/mvp-phase0-1` vì PR #1/#2 chưa merge), PR vào `feat/mvp-phase0-1`.
+Phạm vi đã giao:
+- Trang `/admin/data-sources` (chỉ admin: viewer/manager 403, chưa đăng nhập ⇒ chuyển `/login` / API 401), 2 tab `?tab=iot|excel`.
+- Tab IoT: thiết bị/gateway gắn máy khoan, trạng thái 6 loại + lần cuối nhận tín hiệu; tạo/thu hồi **khoá API theo thiết bị**
+  (hiện plaintext 1 lần, DB chỉ lưu hash, không log); ingest nhận khoá thiết bị song song `INGEST_API_KEY`; ví dụ curl/JSON (khoá giả);
+  ánh xạ trường + đơn vị (ft, ft/h, N·m, psi, …); ngưỡng mất tín hiệu theo thiết bị (mặc định 15 phút, dùng cho luật IoT im lặng);
+  nút "Kiểm tra (không ghi)" / "Gửi bản ghi thử".
+- Tab Excel: tải file mẫu, tải lên ⇒ ánh xạ sheet/cột (gợi ý tự động, lưu mẫu ánh xạ theo tên) ⇒ xem trước + kiểm tra (lỗi từng dòng, trùng)
+  ⇒ xác nhận nhập; lịch sử nhập (người, giờ, OK/lỗi, tải lại file gốc lưu bytea ≤ 4 MB). Dùng exceljs.
+- Migration **0005** (4 bảng: `iot_device`, `iot_api_key`, `import_mapping_profile`, `import_file`; GRANT drill_app, RLS ENABLE+FORCE,
+  policy `drill_app_all`, idempotent). Chưa áp dụng ⇒ trang hiện banner, đọc dùng mặc định, ghi trả 503 `MIGRATION_PENDING`, nhập Excel vẫn chạy.
+- `test-data/`: file thô giả lập Metro L5 (Excel hố khoan/core log, ca khoan; IoT CSV/JSON, payload định dạng nhà cung cấp; geofence GeoJSON) + README.
+- P1 của Nga: (a) `GET /api/alerts?status=ack` lọc đúng (+ open/resolved/active/all, sai ⇒ 400); (b) b18 `issues[]` liệt kê cả 2 dòng của cặp trùng;
+  (c) giới hạn theo IP (lần sai thứ 11 từ 1 IP, khác email ⇒ 429) — logic đúng, thêm test.
+Còn lại: Sa áp dụng 0005 trên Supabase; Nga test lại trên preview; merge cần anh Hoàng duyệt.
 
 ### Phase 2 — Địa kỹ thuật — CHƯA BẮT ĐẦU
 Phạm vi: log hố khoan số hoá (lớp đất, mô tả, SPT N, mẫu, mực nước, core/RQD), strip log PDF, nhập/xuất **AGS4** (python-ags4),

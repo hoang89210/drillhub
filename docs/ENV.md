@@ -40,6 +40,19 @@ body `{"device_id": str, "readings": [{ts, lat, lon, depth_m, rop_m_h, torque_kn
 Responses: 202 `{received, accepted, duplicates, rejected, errors[]}`; 400 bad body / unknown device_id; 401 key; 413 too big / > 500 readings.
 `device_id` maps to `drill.rig.iot_device_id` (migration 0003).
 
+Per-device keys (migration 0005, admin page `/admin/data-sources?tab=iot`): the ingest endpoint also accepts
+`x-api-key: dhk_<8 hex>_<43 base64url>` created by an admin. Only `sha256("drillhub-iot-key|"+key)` and the prefix are stored;
+the plaintext is shown once and never logged. A device key only works for its own `device_id` (else 403 `DEVICE_MISMATCH`);
+a revoked key gets 401. `INGEST_API_KEY` stays valid for every device (exact constant-time compare) and is optional once
+device keys exist; with neither configured the endpoint returns 503 `NOT_CONFIGURED`. A per-device field map (vendor field
+names + units: ft/cm, ft/h, m/min, N·m, ft·lbf, kPa, MPa, psi) is applied before validation; a per-device silence threshold
+(default 15 min) overrides the `iot_silence` rule.
+
+Migration 0005 (`supabase/migrations/0005_admin_data_sources.sql`, additive + idempotent): `drill.iot_device`, `drill.iot_api_key`,
+`drill.import_mapping_profile`, `drill.import_file` (original upload, bytea ≤ 4 MB). GRANT to `drill_app` only, RLS ENABLE + FORCE,
+policy `drill_app_all`. Until it is applied: reads fall back to defaults, admin writes return 503 `MIGRATION_PENDING`
+(`retry-after: 300`), Excel import still works (`fileStored: false`), only `INGEST_API_KEY` authenticates ingest.
+
 Schema: apply `supabase/migrations/0003_align_decisions.sql` after 0001 + 0002 (additive, idempotent; aligns with DECISIONS.md + "Bổ sung 11:55").
 
 ## Health endpoints
@@ -49,6 +62,7 @@ Schema: apply `supabase/migrations/0003_align_decisions.sql` after 0001 + 0002 (
   With `Authorization: Bearer $CRON_SECRET` (Sa/ops) or an admin session it adds details:
   `{dbOk, configured, currentUser, searchPath, schema, schemaTables, postgis, latencyMs, errorCode?, errorHint?}`.
   Details also include `migration0004` (false ⇒ login limiter + logout revocation are disabled until Sa applies 0004; login still works).
+  and `migration0005` (false ⇒ admin data-source writes return 503 MIGRATION_PENDING; see above).
   Runs `select 1, current_user, current_setting('search_path')` + table count + PostGIS version, 4 s budget,
   cached 10 s per instance. `errorCode` is a SQLSTATE (`28P01` wrong password, `28000`/`XX000` pooler user/tenant,
   `3D000` no DB) or `ENOTFOUND`/`ECONNREFUSED`/`timeout`/`tls_certificate` — never the URL or password.
