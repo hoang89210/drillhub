@@ -187,7 +187,7 @@ describe("provisional decisions (lead 12:07)", () => {
   it("SoilLayers / SPT sheets are optional; Rigs still required", async () => {
     const { parsed } = await run("broken/b14b_missing_rigs_sheet.xlsx");
     expect(parsed!.accepted).toBe(false);
-    expect(parsed!.fileErrors.join()).toMatch(/Rigs/);
-    expect(parsed!.fileErrors.join()).not.toMatch(/SoilLayers|"SPT"/);
+    expect(parsed!.fileErrors).toHaveLength(1);
+    expect(parsed!.fileErrors[0]).toMatch(/Thiếu sheet bắt buộc "Rigs"/);
   });
 });
