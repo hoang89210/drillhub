@@ -148,3 +148,14 @@ describe.skipIf(!URL_)("PostgresRepository (live DB)", () => {
     expect((await repo.listDailyReports()).length).toBe(2);
   });
 });
+
+describe.skipIf(!process.env.TEST_DATABASE_URL_NO0004)("PostgresRepository on a DB without 0004", () => {
+  it("login limiter / revocation degrade (no 500) and flag missing0004", async () => {
+    const repo = PostgresRepository.create({ connectionString: process.env.TEST_DATABASE_URL_NO0004!, ssl: false });
+    expect(await repo.countLoginFailures("k", new Date(0).toISOString())).toBe(0);
+    await repo.recordLoginFailure("k", new Date().toISOString());
+    expect(await repo.isSessionRevoked("j")).toBe(false);
+    expect(repo.missing0004).toBe(true);
+    await repo.close();
+  });
+});

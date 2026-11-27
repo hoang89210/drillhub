@@ -48,6 +48,7 @@ Schema: apply `supabase/migrations/0003_align_decisions.sql` after 0001 + 0002 (
 - `GET /api/health/db` — public: `{ok: true|false}` only (HTTP 200 / 503).
   With `Authorization: Bearer $CRON_SECRET` (Sa/ops) or an admin session it adds details:
   `{dbOk, configured, currentUser, searchPath, schema, schemaTables, postgis, latencyMs, errorCode?, errorHint?}`.
+  Details also include `migration0004` (false ⇒ login limiter + logout revocation are disabled until Sa applies 0004; login still works).
   Runs `select 1, current_user, current_setting('search_path')` + table count + PostGIS version, 4 s budget,
   cached 10 s per instance. `errorCode` is a SQLSTATE (`28P01` wrong password, `28000`/`XX000` pooler user/tenant,
   `3D000` no DB) or `ENOTFOUND`/`ECONNREFUSED`/`timeout`/`tls_certificate` — never the URL or password.
