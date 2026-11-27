@@ -537,3 +537,4 @@ Sau mỗi việc: cập nhật mục 8 (nhật ký) của file này.
 | 27/11 17:22 | Sa xóa 14 bảng khoan trên production sau backup; đăng nhập production 503 |
 | 27/11 17:29 | Thọ mở PR #5 (M0) |
 | 27/11 (tối) | Viết `PLAN_TONG_THE.md` và `PHAN_TICH_DU_LIEU.md` (đọc công thức 12 sheet, thiết kế lại data model 4 lớp, đối chiếu 0006); `plan.md` thành con trỏ |
+| 27/11 (M1 T1) | Nhánh `feat/t1-monitor-schema`: đưa migration `0006_monitor_schema.sql` đã sửa vào `main` (24 bảng, bỏ `reading`, 5 bảng `meas_*`, gốc theo điểm, `derived_cycle`, `reference_value`, `audit_log`, `notification_log`), cập nhật test cấu trúc + `scripts/test-migrations.sh`. Chưa áp production. |

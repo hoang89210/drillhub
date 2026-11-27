@@ -37,14 +37,13 @@ describe("M0: drilling module removed", () => {
   });
 });
 
-describe("M0: no monitor-specific code in this PR (schema draft lives on feat/monitor-schema-draft)", () => {
-  it("no 0006 migration, no src/lib/monitor, no monitor flags in health/db", () => {
-    expect(existsSync(path.join(root, "supabase/migrations/0006_monitor_schema.sql"))).toBe(false);
-    expect(existsSync(path.join(root, "src/lib/monitor"))).toBe(false);
+describe("M0 to M1: monitor foundation added without touching drilling/auth", () => {
+  it("migrations on disk are 0001–0004 plus the corrected monitor 0006 (0005 stays frozen)", () => {
+    expect(readdirSync(path.join(root, "supabase/migrations")).sort()).toEqual([
+      "0001_drill_schema.sql", "0002_drill_grants_rls.sql", "0003_align_decisions.sql",
+      "0004_qa_pr2_fixes.sql", "0006_monitor_schema.sql",
+    ]);
     expect(read("src/lib/data/dbcheck.ts")).not.toMatch(/monitor/i);
     expect(read("src/lib/http.ts")).not.toMatch(/MIGRATION_PENDING/);
-  });
-  it("migrations on disk are only 0001–0004", () => {
-    expect(readdirSync(path.join(root, "supabase/migrations")).sort()).toEqual(["0001_drill_schema.sql", "0002_drill_grants_rls.sql", "0003_align_decisions.sql", "0004_qa_pr2_fixes.sql"]);
   });
 });
