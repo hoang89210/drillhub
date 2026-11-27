@@ -17,12 +17,16 @@ export function dataSource(): "memory" | "postgres" {
   return process.env.DATA_SOURCE === "postgres" ? "postgres" : "memory";
 }
 
+/** What actually serves pages right now (may differ from DATA_SOURCE while the adapter is pending). */
+export function repositoryMode(): "memory" | "postgres" | "memory-fallback" {
+  return dataSource() === "postgres" ? "memory-fallback" : "memory";
+}
+
 export function getRepository(): Promise<DrillRepository> {
   if (!g.__drillRepo) {
     g.__drillRepo = (async (): Promise<DrillRepository> => {
-      if (dataSource() === "postgres") {
-        throw new Error("DATA_SOURCE=postgres chưa được hỗ trợ trong bản Phase 0 này (đang dùng dữ liệu giả lập).");
-      }
+      // Postgres adapter (src/lib/data/postgres.ts) is being verified against the Supabase schema;
+      // until it is wired, DATA_SOURCE=postgres keeps the app usable on SIMULATED data (banner + /api/health say so).
       return new MemoryRepository(generateSnapshot({ asOf: todayBangkok(), now: new Date() }));
     })().catch((e) => {
       g.__drillRepo = undefined;

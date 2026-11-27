@@ -20,8 +20,14 @@ export const POST = safe(async (req: Request) => {
   const rig = snap.rigs.find((r) => r.iotDeviceId === parsed.deviceId);
   if (!rig) return jsonError(400, "UNKNOWN_DEVICE", "device_id chưa được gán cho máy nào (Rigs.iot_device_id).", { accepted: 0, rejected: parsed.received });
 
-  const inserted = await repo.addIotReadings(parsed.readings.map((r) => ({ ...r, rigCode: rig.code })));
-  const duplicates = parsed.duplicates + (parsed.readings.length - inserted);
+  const flags = await repo.addIotReadings(parsed.readings.map((r) => ({ ...r, rigCode: rig.code })));
+  const errors = [...parsed.errors];
+  flags.forEach((ok, i) => {
+    if (!ok) errors.push({ index: parsed.indexes[i], field: "ts", reason: "duplicate", message: "Đã có bản ghi cùng (device_id, ts) — giữ bản ghi đầu tiên." });
+  });
+  errors.sort((a, b) => a.index - b.index);
+  const accepted = flags.filter(Boolean).length;
+  const duplicates = errors.filter((e) => e.reason === "duplicate").length;
   // DECISIONS #7a: evaluate alerts right after each IoT batch.
   const after = await getLiveSnapshot();
   const alerts = await runAlerts(after.repo, after.snap, todayBangkok());
@@ -30,10 +36,10 @@ export const POST = safe(async (req: Request) => {
       device_id: parsed.deviceId,
       rig: rig.code,
       received: parsed.received,
-      accepted: inserted,
+      accepted,
+      rejected: errors.length,
       duplicates,
-      rejected: parsed.errors.length,
-      errors: parsed.errors.slice(0, 50),
+      errors: errors.slice(0, 50),
       newAlerts: alerts.inserted.length,
     },
     { status: 202 },

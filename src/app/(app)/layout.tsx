@@ -3,7 +3,7 @@ import LogoutButton from "@/components/LogoutButton";
 import NavLinks from "@/components/NavLinks";
 import { ROLE_LABEL } from "@/lib/auth/roles";
 import { currentSession } from "@/lib/auth/server";
-import { getLiveSnapshot } from "@/lib/data";
+import { getLiveSnapshot, repositoryMode } from "@/lib/data";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await currentSession();
@@ -15,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {snap.project.isDemo ? (
         <div className="bg-amber-400 px-4 py-1.5 text-center text-xs font-bold text-amber-950">
           DỮ LIỆU GIẢ LẬP — chỉ để demo, không phải số liệu thực tế của dự án
+          {repositoryMode() === "memory-fallback" ? " · DATA_SOURCE=postgres: adapter DB đang được bật, tạm hiển thị dữ liệu giả lập (xem /api/health/db)" : ""}
         </div>
       ) : null}
       <header className="border-b border-line bg-panel">

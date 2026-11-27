@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, sessionSecret, verifySession } from "@/lib/auth/session";
 
 /** Public paths: login, health, and machine endpoints that carry their own secret (cron, ingest). */
-const PUBLIC = [/^\/login$/, /^\/api\/auth\/login$/, /^\/api\/health$/, /^\/api\/cron\//, /^\/api\/ingest\//, /^\/api\/iot\/ingest$/];
+const PUBLIC = [/^\/login$/, /^\/api\/auth\/login$/, /^\/api\/health(\/db)?$/, /^\/api\/cron\//, /^\/api\/ingest\//, /^\/api\/iot\/ingest$/];
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

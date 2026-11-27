@@ -27,6 +27,10 @@ export class MemoryRepository implements DrillRepository {
 
   constructor(seed: DataSnapshot) {
     this.snap = structuredClone(seed);
+    for (const rig of this.snap.rigs) {
+      const last = this.snap.iot.filter((r) => r.rigCode === rig.code).reduce<IotReading | undefined>((a, r) => (!a || r.ts > a.ts ? r : a), undefined);
+      if (last && !rig.lastSeenAt) Object.assign(rig, { lastSeenAt: last.ts, lastLat: last.lat, lastLon: last.lon });
+    }
   }
 
   async getSnapshot(): Promise<DataSnapshot> {
@@ -70,24 +74,27 @@ export class MemoryRepository implements DrillRepository {
     return [...this.batches].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
   }
 
-  async addIotReadings(readings: IotReading[]): Promise<number> {
+  async addIotReadings(readings: IotReading[]): Promise<boolean[]> {
     const seen = new Set(this.snap.iot.map((r) => `${r.rigCode}|${r.ts}`));
-    let n = 0;
-    for (const r of readings) {
+    const flags = readings.map((r) => {
       const k = `${r.rigCode}|${r.ts}`;
-      if (seen.has(k)) continue;
+      if (seen.has(k)) return false;
       seen.add(k);
       this.snap.iot.push(r);
-      n++;
-    }
-    // Rig status follows its newest reading (ingest statuses ⊂ rig statuses; down/offline are never sent by IoT).
-    for (const rig of this.snap.rigs) {
-      const latest = this.snap.iot.filter((r) => r.rigCode === rig.code).reduce<IotReading | undefined>((a, r) => (!a || r.ts > a.ts ? r : a), undefined);
-      if (latest?.status && readings.some((r) => r.rigCode === rig.code)) rig.status = latest.status;
+      return true;
+    });
+    // Rig position/status follow the NEWEST reading only (out-of-order data never moves a rig back).
+    for (const r of readings) {
+      const rig = this.snap.rigs.find((x) => x.code === r.rigCode);
+      if (!rig || (rig.lastSeenAt && rig.lastSeenAt >= r.ts)) continue;
+      rig.lastSeenAt = r.ts;
+      rig.lastLat = r.lat;
+      rig.lastLon = r.lon;
+      if (r.status) rig.status = r.status;
     }
     const cutoff = new Date(Date.now() - 7 * 86_400_000).toISOString(); // keep memory bounded
     this.snap.iot = this.snap.iot.filter((r) => r.ts >= cutoff);
-    return n;
+    return flags;
   }
 
   async listAlertRules(): Promise<AlertRule[]> {
@@ -113,6 +120,20 @@ export class MemoryRepository implements DrillRepository {
     }
     this.events.push(...fresh);
     return fresh;
+  }
+
+  async ackAlertEvents(ids: string[], by: string, at: string): Promise<number> {
+    const set = new Set(ids);
+    let n = 0;
+    for (const e of this.events) {
+      if (set.has(e.id) && e.status === "open") {
+        e.status = "ack";
+        e.ackAt = at;
+        e.ackBy = by;
+        n++;
+      }
+    }
+    return n;
   }
 
   async resolveAlertEvents(ids: string[], by: string, at: string): Promise<number> {

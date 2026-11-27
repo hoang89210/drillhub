@@ -56,7 +56,8 @@ export interface DrillRepository {
   /** Upsert all rows atomically (one transaction) and record the import_batch. */
   importBatch(batch: ImportBatch, record: Omit<ImportBatchRecord, "result">): Promise<ImportResult>;
   listImportBatches(limit?: number): Promise<ImportBatchRecord[]>;
-  addIotReadings(readings: IotReading[]): Promise<number>;
+  /** Insert readings; (rig, ts) already stored => not inserted. Returns one "inserted?" flag per input. */
+  addIotReadings(readings: IotReading[]): Promise<boolean[]>;
 
   listAlertRules(): Promise<AlertRule[]>;
   saveAlertRules(rules: AlertRule[]): Promise<void>;
@@ -66,6 +67,8 @@ export interface DrillRepository {
    * the same key can fire again after it was resolved). Returns the inserted events.
    */
   addAlertEvents(events: AlertEvent[]): Promise<AlertEvent[]>;
+  /** Acknowledge open events (status open -> ack). Ack'd events still block their dedupe key. */
+  ackAlertEvents(ids: string[], by: string, at: string): Promise<number>;
   /** Resolve open events by id (manual) — returns how many changed. */
   resolveAlertEvents(ids: string[], by: string, at: string): Promise<number>;
   /** Resolve open events of the given rules whose dedupeKey is not in `stillActive` (auto). */

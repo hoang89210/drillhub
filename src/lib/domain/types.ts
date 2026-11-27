@@ -35,6 +35,10 @@ export interface Rig {
   rigType?: string; // loai_may
   iotDeviceId?: string; // iot_device_id (maps IoT ingest device_id -> rig)
   status: RigStatus;
+  /** Newest IoT position/time (only moves forward: out-of-order readings never move a rig back). */
+  lastSeenAt?: string;
+  lastLat?: number;
+  lastLon?: number;
 }
 
 export type Crs = "WGS84" | "VN2000";

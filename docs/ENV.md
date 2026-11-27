@@ -38,3 +38,19 @@ Responses: 202 `{received, accepted, duplicates, rejected, errors[]}`; 400 bad b
 `device_id` maps to `drill.rig.iot_device_id` (migration 0003).
 
 Schema: apply `supabase/migrations/0003_align_decisions.sql` after 0001 + 0002 (additive, idempotent; aligns with DECISIONS.md + "Bổ sung 11:55").
+
+## DB connectivity check (`/api/health/db`)
+
+Public (no auth), like `/api/health`; returns no row data and never the connection string or password:
+`{dbOk, configured, dataSource, currentUser, searchPath, schema, schemaTables, postgis, latencyMs, errorCode?, errorHint?}`.
+Runs `select 1, current_user, current_setting('search_path')` + table count in `DB_SCHEMA` + PostGIS version,
+4 s budget, cached 10 s per instance. HTTP 503 when configured but unreachable. `errorCode` is a SQLSTATE
+(`28P01` wrong password, `28000`/`XX000` pooler tenant/user, `3D000` no DB) or a Node code
+(`ENOTFOUND`, `ECONNREFUSED`, `timeout`, `tls_certificate`). `/api/health` includes a `db` summary.
+TLS: `sslmode` is stripped from `DATABASE_URL` and TLS is used without CA pinning for non-local hosts (Supabase pooler CA).
+
+## Migration rule for new tables
+
+Every new table in `drill` must: `grant select, insert, update, delete ... to drill_app`, `enable` + `force row level security`,
+and `create policy drill_app_all ... to drill_app using (true) with check (true)` (default privileges only cover DML).
+0003's only new table, `drill.spt`, complies (lines 135–139).

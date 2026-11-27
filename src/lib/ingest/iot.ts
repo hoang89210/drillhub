@@ -5,7 +5,8 @@ import type { IotReading } from "@/lib/domain/types";
  *   POST /api/iot/ingest  (alias /api/ingest/iot)   header x-api-key
  *   {"device_id": str, "readings": [{ts, lat, lon, depth_m, rop_m_h, torque_knm, pressure_bar, rpm,
  *                                     status: drilling|idle|moving|maintenance|down|offline}]}   max 500
- *   -> 202 {accepted, rejected, duplicates, errors[]}; 400 bad payload/unknown device; 401 key; 413 too big.
+ *   -> 202 {received, accepted, rejected, duplicates, errors[{index, field, reason, message}]};
+ *      400 bad payload/unknown device; 401 key; 413 too big. Duplicates are part of `rejected`.
  * Pure validation (no I/O) so it is unit-testable against QA's fixtures/iot/cases.json.
  */
 export const MAX_READINGS = 500;
@@ -31,12 +32,14 @@ const NUM_FIELDS: { key: string; to: keyof IotReading; min: number; max: number 
 export interface IotItemError {
   index: number;
   field?: string;
+  /** "invalid" (failed validation) or "duplicate" (same device + ts already in this batch / stored; first kept). */
+  reason: "invalid" | "duplicate";
   message: string;
 }
 
 export type IotParse =
   | { ok: false; status: 400 | 413; error: string; message: string }
-  | { ok: true; deviceId: string; readings: Omit<IotReading, "rigCode">[]; errors: IotItemError[]; duplicates: number; received: number };
+  | { ok: true; deviceId: string; readings: Omit<IotReading, "rigCode">[]; indexes: number[]; errors: IotItemError[]; received: number };
 
 /** Validate a raw request body (string). Item-level problems reject only that reading. */
 export function parseIotBody(raw: string, now: Date = new Date()): IotParse {
@@ -64,53 +67,55 @@ export function parseIotBody(raw: string, now: Date = new Date()): IotParse {
   const errors: IotItemError[] = [];
   const out: Omit<IotReading, "rigCode">[] = [];
   const seen = new Set<string>();
-  let duplicates = 0;
+  const indexes: number[] = [];
   b.readings.forEach((item, index) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) {
-      errors.push({ index, message: "reading phải là object." });
+      errors.push({ index, reason: "invalid", message: "reading phải là object." });
       return;
     }
     const r = item as Record<string, unknown>;
     if (typeof r.ts !== "string" || !TS_RE.test(r.ts.trim())) {
-      errors.push({ index, field: "ts", message: "ts phải là ISO 8601 có múi giờ (vd 2026-11-27T04:30:00Z hoặc +07:00)." });
+      errors.push({ index, reason: "invalid", field: "ts", message: "ts phải là ISO 8601 có múi giờ (vd 2026-11-27T04:30:00Z hoặc +07:00)." });
       return;
     }
     const t = Date.parse(r.ts.trim());
     if (!Number.isFinite(t)) {
-      errors.push({ index, field: "ts", message: "ts không phải thời điểm hợp lệ." });
+      errors.push({ index, reason: "invalid", field: "ts", message: "ts không phải thời điểm hợp lệ." });
       return;
     }
     if (t > now.getTime() + MAX_FUTURE_MS || t < MIN_TS) {
-      errors.push({ index, field: "ts", message: "ts ở tương lai (> 10 phút) hoặc quá cũ (< 2020)." });
+      errors.push({ index, reason: "invalid", field: "ts", message: "ts ở tương lai (> 10 phút) hoặc quá cũ (< 2020)." });
       return;
     }
     const reading: Record<string, unknown> = { ts: new Date(t).toISOString() };
     for (const f of NUM_FIELDS) {
       const v = r[f.key];
       if (typeof v !== "number" || !Number.isFinite(v)) {
-        errors.push({ index, field: f.key, message: `${f.key} phải là số.` });
+        errors.push({ index, reason: "invalid", field: f.key, message: `${f.key} phải là số.` });
         return;
       }
       if (v < f.min || v > f.max) {
-        errors.push({ index, field: f.key, message: `${f.key} ngoài phạm vi ${f.min}–${f.max}.` });
+        errors.push({ index, reason: "invalid", field: f.key, message: `${f.key} ngoài phạm vi ${f.min}–${f.max}.` });
         return;
       }
       reading[f.to] = v;
     }
     if (typeof r.status !== "string" || !(INGEST_STATUSES as readonly string[]).includes(r.status)) {
-      errors.push({ index, field: "status", message: `status phải là một trong ${INGEST_STATUSES.join("|")}.` });
+      errors.push({ index, reason: "invalid", field: "status", message: `status phải là một trong ${INGEST_STATUSES.join("|")}.` });
       return;
     }
     reading.status = r.status;
     const key = reading.ts as string;
     if (seen.has(key)) {
-      duplicates++; // same (device, ts) twice in one batch: first wins (Q-IOT7)
+      // Lead 12:07 (Q-IOT7): same device + timestamp => keep the first, reject the rest as "duplicate".
+      errors.push({ index, field: "ts", reason: "duplicate", message: "Trùng (device_id, ts) — giữ bản ghi đầu tiên." });
       return;
     }
     seen.add(key);
     out.push(reading as unknown as Omit<IotReading, "rigCode">); // only whitelisted fields (no mass assignment)
+    indexes.push(index);
   });
-  return { ok: true, deviceId: b.device_id, readings: out, errors, duplicates, received: b.readings.length };
+  return { ok: true, deviceId: b.device_id, readings: out, indexes, errors, received: b.readings.length };
 }
 
 /** Constant-time compare of the x-api-key header (exact match, no trimming / case folding). */
