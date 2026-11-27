@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+﻿import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -20,7 +20,7 @@ describe("M0: drilling module removed", () => {
     for (const f of walk("src").filter((f) => /\.(ts|tsx)$/.test(f))) {
       const s = readFileSync(path.join(root, f), "utf8");
       for (const t of dropped) if (new RegExp(`drill\\.${t}\\b`).test(s) || new RegExp(`t\\("${t}"\\)`).test(s)) bad.push(`${f}: ${t}`);
-      if (/@\/lib\/(sim|rigs|metrics|mapdata)\b|@\/lib\/alerts\/(engine|rules)\b|ingest\/(excel|iot)\b/.test(s)) bad.push(`${f}: drilling import`);
+      if (/@\/lib\/(sim|alerts|report|rigs|metrics|mapdata)\b|ingest\/(excel|iot)\b/.test(s)) bad.push(`${f}: drilling import`);
     }
     expect(bad).toEqual([]);
   });
@@ -37,13 +37,13 @@ describe("M0: drilling module removed", () => {
   });
 });
 
-describe("M0 to M1 T2: pure calc engine may live here, drilling must not", () => {
-  it("no schema migration in this PR, no monitor flags in health/db", () => {
-    expect(existsSync(path.join(root, "supabase/migrations/0006_monitor_schema.sql"))).toBe(false);
+describe("M0 to M1: monitor foundation added without touching drilling/auth", () => {
+  it("migrations on disk are 0001ΓÇô0004 plus the corrected monitor 0006 (0005 stays frozen)", () => {
+    expect(readdirSync(path.join(root, "supabase/migrations")).sort()).toEqual([
+      "0001_drill_schema.sql", "0002_drill_grants_rls.sql", "0003_align_decisions.sql",
+      "0004_qa_pr2_fixes.sql", "0006_monitor_schema.sql",
+    ]);
     expect(read("src/lib/data/dbcheck.ts")).not.toMatch(/monitor/i);
     expect(read("src/lib/http.ts")).not.toMatch(/MIGRATION_PENDING/);
-  });
-  it("migrations on disk are only 0001–0004", () => {
-    expect(readdirSync(path.join(root, "supabase/migrations")).sort()).toEqual(["0001_drill_schema.sql", "0002_drill_grants_rls.sql", "0003_align_decisions.sql", "0004_qa_pr2_fixes.sql"]);
   });
 });
