@@ -151,6 +151,15 @@ export async function parseWorkbook(buffer: ArrayBuffer | Uint8Array, ctx: Parse
     return result;
   }
 
+  /**
+   * Provisional decision (lead 12:07, Q-XL6b): a duplicate upsert key inside ONE file rejects the
+   * whole file; every duplicate is reported with both Excel row numbers.
+   */
+  const dupMessages: string[] = [];
+  const dupe = (sheet: string, firstRow: number, row: number, what: string, column?: string) => {
+    issue(sheet, row, `${what} trùng khoá với dòng ${firstRow} (dòng ${firstRow} và ${row}).`, "error", column);
+    dupMessages.push(`Sheet "${sheet}": ${what} trùng khoá ở dòng ${firstRow} và dòng ${row}.`);
+  };
   const issue = (sheet: string, row: number, message: string, severity: Severity = "error", column?: string) =>
     result.issues.push({ sheet, row, column, severity, message });
   const sheetName = (k: SheetSpec["key"]) => matched.get(k)?.name ?? k;
@@ -169,8 +178,7 @@ export async function parseWorkbook(buffer: ArrayBuffer | Uint8Array, ctx: Parse
     };
     const prev = rigs.get(rig.code);
     if (prev) {
-      const same = JSON.stringify(prev) === JSON.stringify(rig);
-      issue(sheetName("rigs"), row, `Mã máy "${rig.code}" trùng với dòng ${rigRow.get(rig.code)}${same ? " (giống hệt) — bỏ qua" : " nhưng khác dữ liệu"}.`, same ? "warning" : "error", "ma_may");
+      dupe(sheetName("rigs"), rigRow.get(rig.code)!, row, `Mã máy "${rig.code}"`, "ma_may");
       continue;
     }
     rigs.set(rig.code, rig);
@@ -223,8 +231,7 @@ export async function parseWorkbook(buffer: ArrayBuffer | Uint8Array, ctx: Parse
     }
     const prev = holes.get(b.code);
     if (prev) {
-      const same = JSON.stringify(prev) === JSON.stringify(b);
-      issue(sh, row, `Mã hố "${b.code}" trùng với dòng ${holeRow.get(b.code)}${same ? " (giống hệt) — bỏ qua dòng trùng" : " nhưng khác dữ liệu — giữ dòng đầu"}.`, same ? "warning" : "error", "ma_ho");
+      dupe(sh, holeRow.get(b.code)!, row, `Mã hố "${b.code}"`, "ma_ho");
       continue;
     }
     holes.set(b.code, b);
@@ -293,11 +300,7 @@ export async function parseWorkbook(buffer: ArrayBuffer | Uint8Array, ctx: Parse
     const key = sessionKey(s);
     const prev = sessions.get(key);
     if (prev) {
-      if (JSON.stringify(prev) === JSON.stringify(s)) {
-        if (++dupSessions <= 20) issue(sh, row, `Dòng trùng hoàn toàn với dòng ${sessionRow.get(key)} — bỏ qua.`, "warning");
-      } else {
-        issue(sh, row, `Trùng khoá (ngày, ca, máy, hố) với dòng ${sessionRow.get(key)} nhưng khác số liệu — giữ dòng ${sessionRow.get(key)}.`, "error");
-      }
+      if (++dupSessions <= 50) dupe(sh, sessionRow.get(key)!, row, `Ca khoan (ngày ${s.date}, ca ${s.shift === "night" ? 2 : 1}, máy ${s.rigCode}, hố ${s.boreholeCode})`);
       continue;
     }
     sessions.set(key, s);
@@ -312,12 +315,12 @@ export async function parseWorkbook(buffer: ArrayBuffer | Uint8Array, ctx: Parse
       issue(sh, row, "Có RQD nhưng thiếu core_recovery_pct — bỏ qua RQD.", "warning", "rqd_pct");
     }
   }
-  if (dupSessions > 20) {
-    issue(sheetName("sessions"), 0, `Tổng cộng ${dupSessions} dòng ca khoan trùng hoàn toàn đã bị bỏ qua (chỉ liệt kê 20 dòng đầu).`, "warning");
-  }
+  if (dupSessions > 50) dupMessages.push(`Sheet "${sheetName("sessions")}": tổng cộng ${dupSessions} dòng ca khoan trùng khoá (chỉ liệt kê 50 dòng đầu).`);
 
   // --- Soil layers (key: ma_ho + tu_do_sau)
   const soil = new Map<string, Omit<SoilLayer, "id">>();
+  const soilRow = new Map<string, number>();
+  const sptRow = new Map<string, number>();
   const spts = new Map<string, Omit<SptTest, "id">>();
   for (const { row, v } of rows.soil ?? []) {
     const sh = sheetName("soil");
@@ -339,8 +342,12 @@ export async function parseWorkbook(buffer: ArrayBuffer | Uint8Array, ctx: Parse
       bad = true;
     }
     if (bad) continue;
-    if (soil.has(soilKey(l))) issue(sh, row, `Trùng lớp đất (cùng hố, cùng từ độ sâu ${l.fromDepth} m) — dòng sau ghi đè.`, "warning");
+    if (soil.has(soilKey(l))) {
+      dupe(sh, soilRow.get(soilKey(l))!, row, `Lớp đất (hố ${l.boreholeCode}, từ ${l.fromDepth} m)`, "tu_do_sau");
+      continue;
+    }
     soil.set(soilKey(l), l);
+    soilRow.set(soilKey(l), row);
     const legacy = v.legacySpt as SptValue | undefined;
     if (legacy) spts.set(sptKey({ boreholeCode: l.boreholeCode, depth: l.fromDepth }), { boreholeCode: l.boreholeCode, depth: l.fromDepth, ...legacy });
   }
@@ -369,8 +376,12 @@ export async function parseWorkbook(buffer: ArrayBuffer | Uint8Array, ctx: Parse
     const t: Omit<SptTest, "id"> = { boreholeCode: code, depth: round(v.depth as number, 2), n1, n2, n3, ...val, note: (v.note as string) || undefined };
     const design = designOf(code);
     if (design != null && t.depth > design + 5) issue(sh, row, `Độ sâu SPT ${t.depth} m sâu hơn thiết kế ${design} m.`, "warning", "do_sau");
-    if (spts.has(sptKey(t))) issue(sh, row, `Trùng SPT (cùng hố, độ sâu ${t.depth} m) — dòng sau ghi đè.`, "warning");
+    if (sptRow.has(sptKey(t))) {
+      dupe(sh, sptRow.get(sptKey(t))!, row, `SPT (hố ${code}, độ sâu ${t.depth} m)`, "do_sau");
+      continue;
+    }
     spts.set(sptKey(t), t);
+    sptRow.set(sptKey(t), row);
   }
 
   // --- Legacy core sheet (key: ma_ho + tu_do_sau)
@@ -420,6 +431,13 @@ export async function parseWorkbook(buffer: ArrayBuffer | Uint8Array, ctx: Parse
   result.totalIssues = result.issues.length;
   if (result.issues.length > MAX_ISSUES) {
     result.issues = [...result.issues.filter((i) => i.severity === "error"), ...result.issues.filter((i) => i.severity === "warning")].slice(0, MAX_ISSUES);
+  }
+  if (dupMessages.length) {
+    // Whole file rejected: nothing is imported (batch stays empty).
+    result.fileErrors.push(`File có khoá trùng trong cùng một file (${dupMessages.length} chỗ) — sửa rồi nhập lại. Không có gì được nhập.`, ...dupMessages.slice(0, 51));
+    result.batch = emptyBatch();
+    result.counts = { rigs: 0, boreholes: 0, sessions: 0, soil: 0, spt: 0, core: 0 };
+    return result;
   }
   result.accepted = true;
   return result;

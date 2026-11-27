@@ -176,3 +176,18 @@ describe("in-repo samples/ (SIMULATED)", () => {
     expect(errs).toEqual(expect.arrayContaining(["Boreholes!6", "DrillSessions!9", "DrillSessions!10", "DrillSessions!11", "SPT!24"]));
   });
 });
+
+describe("provisional decisions (lead 12:07)", () => {
+  it("duplicate keys inside one file reject the file, listing both rows (b18)", async () => {
+    const { parsed } = await run("broken/b18_duplicates_in_file.xlsx");
+    expect(parsed!.accepted).toBe(false);
+    expect(parsed!.fileErrors.join("\n")).toMatch(/dòng 2 và dòng 12/);
+    expect(parsed!.batch.boreholes).toHaveLength(0);
+  });
+  it("SoilLayers / SPT sheets are optional; Rigs still required", async () => {
+    const { parsed } = await run("broken/b14b_missing_rigs_sheet.xlsx");
+    expect(parsed!.accepted).toBe(false);
+    expect(parsed!.fileErrors.join()).toMatch(/Rigs/);
+    expect(parsed!.fileErrors.join()).not.toMatch(/SoilLayers|"SPT"/);
+  });
+});

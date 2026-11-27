@@ -37,8 +37,8 @@ const toCol: ColSpec = { key: "toDepth", header: "den_do_sau", label: "Đến đ
 
 /**
  * Excel template — DECISIONS.md #2 (sheet + column names are the canonical snake_case ones).
- * All 5 template sheets must be present (a sheet may have only its header row); CoreRQD is a
- * legacy optional sheet. Aliases are only used when IMPORT_ACCEPT_ALIASES=1.
+ * Rigs, Boreholes, DrillSessions must be present (DECISIONS #3); SoilLayers / SPT are optional
+ * (lead 12:07, sessions-only daily upload). CoreRQD is a legacy optional sheet. Aliases are only used when IMPORT_ACCEPT_ALIASES=1.
  */
 export const SHEETS: SheetSpec[] = [
   {
@@ -97,7 +97,7 @@ export const SHEETS: SheetSpec[] = [
     key: "soil",
     name: "SoilLayers",
     aliases: ["địa tầng", "soil", "soil layers", "dia tang spt"],
-    required: true,
+    required: false, // lead 12:07: optional (sessions-only daily upload)
     columns: [
       holeRef,
       fromCol,
@@ -112,7 +112,7 @@ export const SHEETS: SheetSpec[] = [
     key: "spt",
     name: "SPT",
     aliases: ["spt test", "thi nghiem spt"],
-    required: true,
+    required: false, // lead 12:07: optional (sessions-only daily upload)
     columns: [
       holeRef,
       { key: "depth", header: "do_sau", label: "Độ sâu (m)", aliases: ["độ sâu", "depth"], type: "number", required: true, min: 0, max: 3000 },
