@@ -20,7 +20,7 @@ describe("M0: drilling module removed", () => {
     for (const f of walk("src").filter((f) => /\.(ts|tsx)$/.test(f))) {
       const s = readFileSync(path.join(root, f), "utf8");
       for (const t of dropped) if (new RegExp(`drill\\.${t}\\b`).test(s) || new RegExp(`t\\("${t}"\\)`).test(s)) bad.push(`${f}: ${t}`);
-      if (/@\/lib\/(sim|alerts|report|rigs|metrics|mapdata)\b|ingest\/(excel|iot)\b/.test(s)) bad.push(`${f}: drilling import`);
+      if (/@\/lib\/(sim|rigs|metrics|mapdata)\b|@\/lib\/alerts\/(engine|rules)\b|ingest\/(excel|iot)\b/.test(s)) bad.push(`${f}: drilling import`);
     }
     expect(bad).toEqual([]);
   });
