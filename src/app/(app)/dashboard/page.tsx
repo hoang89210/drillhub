@@ -150,7 +150,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <tbody>
               {rigs.map((r) => (
                 <tr key={r.rigCode}>
-                  <td className="font-semibold">{r.rigCode}</td>
+                  <td className="font-semibold">
+                    <Link href={`/rigs/${encodeURIComponent(r.rigCode)}`} className="text-sky-300">
+                      {r.rigCode}
+                    </Link>
+                  </td>
                   <td className="text-muted">{r.supplier}</td>
                   <td>{RIG_STATUS_LABEL[r.status] ?? r.status}</td>
                   <td className="num">{fmt(r.meters)}</td>

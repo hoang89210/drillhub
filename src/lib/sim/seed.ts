@@ -246,14 +246,15 @@ export function generateSnapshot(opts: SeedOptions): DataSnapshot {
     }
   });
 
-  // Simulated IoT: last 6 h every 10 min for drilling rigs.
+  // Simulated IoT: last 47 h every 10 min (inside the 48 h snapshot window) for drilling rigs (with a 2 h night stop ~20 h ago).
   const iot: IotReading[] = [];
   for (const rig of rigs) {
     if (rig.status !== "drilling") continue;
     const q = queues[rig.code];
     const hole = q.find((h) => (depthByHole[h.code] ?? 0) < h.designDepth) ?? q[q.length - 1];
     const silentFromMin = rig.code === "KD-04" ? 150 : 0; // demo: KD-04 IoT silent for 2.5 h
-    for (let m = 360; m >= silentFromMin; m -= 10) {
+    for (let m = 47 * 60; m >= silentFromMin; m -= 10) {
+      const nightStop = m >= 1200 && m < 1320;
       const ts = new Date(now.getTime() - m * 60_000);
       let lat = (hole.lat ?? hole.y) + (rnd() - 0.5) * 0.00004;
       let lon = (hole.lon ?? hole.x) + (rnd() - 0.5) * 0.00004;
@@ -268,11 +269,11 @@ export function generateSnapshot(opts: SeedOptions): DataSnapshot {
         lat: round(lat, 6),
         lon: round(lon, 6),
         depth: round(Math.max(0, (depthByHole[hole.code] ?? 0) - m / 90), 1),
-        rop: round(between(0.3, 1.1), 2),
+        rop: nightStop ? 0 : round(between(0.3, 1.1), 2),
         torque: round(between(1.5, 4), 2),
         pressure: round(between(20, 45), 1),
         rpm: Math.round(between(150, 400)),
-        status: rig.code === "KD-03" && m <= 150 ? "idle" : "drilling", // demo: KD-03 stopped for 2.5 h
+        status: (rig.code === "KD-03" && m <= 150) || nightStop ? "idle" : "drilling", // demo: KD-03 stopped for 2.5 h
       });
     }
   }

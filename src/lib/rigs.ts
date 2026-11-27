@@ -53,3 +53,22 @@ export function timelineShare(segs: TimelineSegment[]): Record<string, number> {
   for (const s of segs) out[s.status] = (out[s.status] ?? 0) + s.minutes;
   return out;
 }
+
+export const RIG_STATUS_COLOR: Record<string, string> = {
+  drilling: "#22c55e",
+  idle: "#f59e0b",
+  moving: "#38bdf8",
+  down: "#ef4444",
+  offline: "#64748b",
+  maintenance: "#a78bfa",
+  no_data: "#1e293b",
+};
+export const TIMELINE_LABEL: Record<string, string> = {
+  drilling: "Đang khoan",
+  idle: "Chờ",
+  moving: "Di chuyển",
+  down: "Hỏng",
+  offline: "Mất kết nối",
+  maintenance: "Bảo dưỡng",
+  no_data: "Không có dữ liệu",
+};

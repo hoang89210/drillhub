@@ -9,7 +9,10 @@ export default function Chart({ option, height = 280 }: { option: Record<string,
   useEffect(() => {
     if (!ref.current) return;
     const chart = echarts.init(ref.current, "dark", { renderer: "canvas" });
-    chart.setOption({ backgroundColor: "transparent", textStyle: { fontFamily: "Inter, Segoe UI, Roboto, sans-serif" }, ...(option as echarts.EChartsOption) });
+    const lg = option.legend as Record<string, unknown> | undefined;
+    // default legend to the top so it never collides with x-axis labels
+    const legend = lg && lg.top === undefined && lg.bottom === undefined ? { ...lg, top: 0 } : lg;
+    chart.setOption({ backgroundColor: "transparent", textStyle: { fontFamily: "Inter, Segoe UI, Roboto, sans-serif" }, ...(option as echarts.EChartsOption), ...(legend ? { legend } : {}) } as echarts.EChartsOption);
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(ref.current);
     return () => {

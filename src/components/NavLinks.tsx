@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/dashboard", label: "Tổng quan" },
   { href: "/map", label: "Bản đồ" },
+  { href: "/rigs", label: "Máy khoan" },
   { href: "/boreholes", label: "Hố khoan" },
   { href: "/alerts", label: "Cảnh báo" },
   { href: "/reports", label: "Báo cáo ngày" },

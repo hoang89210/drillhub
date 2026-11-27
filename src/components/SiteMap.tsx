@@ -114,7 +114,13 @@ export default function SiteMap({ data, height = 520, compact = false }: { data:
     map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
     if (!compact) map.addControl(new maplibregl.FullscreenControl(), "top-right");
 
-    const pts: [number, number][] = [...data.boundary, ...data.holes.map((h) => [h.lon, h.lat] as [number, number]), ...data.rigs.map((r) => [r.lon, r.lat] as [number, number])];
+    const rigPts = data.rigs.map((r) => [r.lon, r.lat] as [number, number]);
+    // compact (rig detail): frame the rig(s) plus holes within ~2 km, not the whole project
+    const near = (p: [number, number]) => rigPts.some((q) => Math.hypot((p[0] - q[0]) * 104_000, (p[1] - q[1]) * 111_000) < 2000);
+    const pts: [number, number][] =
+      compact && rigPts.length
+        ? [...rigPts, ...data.holes.map((h) => [h.lon, h.lat] as [number, number]).filter(near)]
+        : [...data.boundary, ...data.holes.map((h) => [h.lon, h.lat] as [number, number]), ...rigPts];
     if (pts.length) {
       const bounds = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));
       map.fitBounds(bounds, { padding: compact ? 30 : 60, duration: 0, maxZoom: 16 });
@@ -239,7 +245,7 @@ export default function SiteMap({ data, height = 520, compact = false }: { data:
           ⚠ {outside.length} máy ngoài vùng dự án (&gt; {data.geofenceBufferM} m): {outside.map((r) => r.code).join(", ")}
         </div>
       ) : null}
-      <div className="absolute bottom-7 right-2 rounded-md border border-white/10 bg-slate-950/80 px-3 py-2 text-[11px] leading-5 text-slate-200 shadow-lg backdrop-blur">
+      <div className={`${compact ? "hidden" : ""} absolute bottom-7 right-2 rounded-md border border-white/10 bg-slate-950/80 px-3 py-2 text-[11px] leading-5 text-slate-200 shadow-lg backdrop-blur`}>
         <div className="mb-0.5 font-semibold text-slate-100">Chú giải</div>
         {!compact
           ? Object.entries(RIG_LABEL).map(([k, v]) => (
