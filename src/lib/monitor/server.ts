@@ -2,6 +2,7 @@ import "server-only";
 import type { QueryResultRow } from "pg";
 import { getPool } from "@/lib/data";
 import { buildImportPlan, type ImportContext, type SqlStatement } from "./importPlan";
+import { buildManualEntryPlan, type ManualEntryInput } from "./manualEntry";
 import type { WorkbookParseResult } from "@/lib/ingest/parseWorkbook";
 import {
   computeCrack, computePositionDeltas, computeSettlement, computeTilt, computeWater,
@@ -23,6 +24,41 @@ export async function importWorkbook(
     for (const statement of plan.statements) await client.query(statement.text, statement.values);
     await client.query("commit");
     return plan.summary;
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** Store one manually entered cycle + derived cache in a single transaction. */
+export async function submitManualEntry(input: ManualEntryInput): Promise<{ cycleId: string; statements: number }> {
+  const client = await getPool().connect();
+  try {
+    await client.query("begin");
+    const pipeTopByInstrument: Record<string, number> = {};
+    const siteDatumByInstrument: Record<string, number> = {};
+    if (input.typeCode === "piezometer") {
+      const q = await client.query<QueryResultRow & {
+        code: string; pipe_top_elevation_m: string | null; site_datum_offset_m: string | null;
+      }>(
+        `select code,pipe_top_elevation_m,site_datum_offset_m from monitor.instrument where project_id=$1`,
+        [input.projectId],
+      );
+      for (const row of q.rows) {
+        if (row.pipe_top_elevation_m !== null) pipeTopByInstrument[row.code] = Number(row.pipe_top_elevation_m);
+        if (row.site_datum_offset_m !== null) siteDatumByInstrument[row.code] = Number(row.site_datum_offset_m);
+      }
+    }
+    const plan = buildManualEntryPlan({
+      ...input,
+      pipeTopByInstrument: { ...pipeTopByInstrument, ...input.pipeTopByInstrument },
+      siteDatumByInstrument: { ...siteDatumByInstrument, ...input.siteDatumByInstrument },
+    });
+    for (const s of plan.statements) await client.query(s.text, s.values);
+    await client.query("commit");
+    return { cycleId: plan.cycleId, statements: plan.statements.length };
   } catch (error) {
     await client.query("rollback").catch(() => undefined);
     throw error;

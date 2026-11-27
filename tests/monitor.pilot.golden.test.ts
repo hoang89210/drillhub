@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   computePositionDeltas, computeSettlement, type PositionObservation,
 } from "../src/lib/monitor/calc";
-import { parseWorkbook, type ParsedProfile } from "../src/lib/ingest/parseWorkbook";
+import { parseWorkbook } from "../src/lib/ingest/parseWorkbook";
 import type { PositionParseResult } from "../src/lib/ingest/profiles/position";
 import type { SettlementParseResult } from "../src/lib/ingest/profiles/settlement";
 import type { IncParseResult } from "../src/lib/ingest/profiles/incl";
