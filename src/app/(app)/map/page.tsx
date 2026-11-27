@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AutoRefresh from "@/components/AutoRefresh";
 import RigFocusList from "@/components/RigFocusList";
 import SiteMapLazy from "@/components/SiteMapLazy";
 import { Panel } from "@/components/ui";
@@ -24,7 +25,8 @@ export default async function MapPage() {
             {data.geofenceEnabled ? "" : " (quy tắc đang tắt)"}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <AutoRefresh seconds={60} />
           <span className="badge bg-emerald-500/15 text-emerald-300">{byStatus("drilling")} đang khoan</span>
           <span className="badge bg-amber-500/15 text-amber-300">{byStatus("idle")} chờ</span>
           <span className="badge bg-slate-500/20 text-slate-300">{data.rigs.length - byStatus("drilling") - byStatus("idle")} khác</span>
