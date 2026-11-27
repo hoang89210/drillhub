@@ -126,7 +126,7 @@ Luật mặc định (lấy từ file, chỉnh được): như bảng mục 3.1.
 | Phase | Trọng tâm | Trạng thái | Tag |
 |---|---|---|---|
 | 0–1 (cũ) | Module khoan: Excel khoan, IoT rig, bản đồ, geofence | **Bỏ** theo quyết định 27/11 17:10. Code giữ trong lịch sử Git (tag `phase-0` … `phase-1.1`) để tham khảo, gỡ khỏi `main`. | — |
-| 1.5 (cũ) | Admin nguồn dữ liệu cho module khoan | **Bỏ.** Đóng PR #3; chỉ lấy lại ý tưởng/khung upload + lịch sử import khi làm Phase 2. | — |
+| 1.5 (cũ) | Admin nguồn dữ liệu cho module khoan | **Bỏ.** Đóng PR #3; chỉ lấy lại ý tưởng/khung upload + lịch sử import khi làm M1. | — |
 | **M0** | Dọn nền: gỡ module khoan khỏi code, gỡ schema/dữ liệu `drill` trên DB (sau khi duyệt), dựng khung schema `monitor` | Chờ chốt | `m0` |
 | **M1** | **MVP quan trắc cho TGKT Miền Bắc**: nhập Excel 12 sheet → tính Δ → ngưỡng → dashboard → xuất báo cáo | Chờ chốt | `m1` |
 | M2 | Nhập liệu hiện trường, ảnh vết nứt, offline, nhiều dự án của cùng khách | Chưa bắt đầu | `m2` |
@@ -195,7 +195,7 @@ Nhập trực tiếp trên web/điện thoại tại hiện trường (kể cả
 5. Báo cáo chu kỳ gửi ai, Word hay PDF, ai ký? Báo cáo tháng có bắt buộc đúng 74 trang / đúng phụ lục bình sai không?
 6. Kingpost mới có 1 kỳ (09/07), B2 mới mở chưa có số — MVP tuần 1–3 có cần xuất hai hạng mục này không, hay chỉ lưu và để trống trong báo cáo?
 7. Hệ văng chống dùng lưới tọa độ nào? Có file quy đổi sang VN-2000 không?
-8. Khách đang quan trắc bao nhiêu công trình song song? Có muốn xem nhiều dự án trong Phase 2 không, hay chỉ Nguyễn Trãi?
+8. Khách đang quan trắc bao nhiêu công trình song song? Có muốn xem nhiều dự án trong M1 không, hay chỉ Nguyễn Trãi?
 9. Tên sản phẩm có giữ "DrillHub" không, khi không còn làm khoan?
 
 ---
