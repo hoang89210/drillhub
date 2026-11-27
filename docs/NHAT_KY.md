@@ -13,7 +13,7 @@ Công ty CP Thế Giới Kỹ Thuật Miền Bắc — nhà thầu quan trắc.
 Dự án mẫu: Khu chức năng đô thị tại 233, 233B và 235 đường Nguyễn Trãi, P. Khương Đình, Hà Nội.
 CĐT: CP ĐT&PT BĐS Minh An. TVQLDA và TVGS: Core Asia. Nhà thầu thi công: Coteccons.
 Tài liệu họ gửi: Excel làm việc (12 sheet) và *Báo cáo quan trắc tổng hợp tháng 7/2026* (74 trang).
-File gốc của khách **không** đưa lên Git (chỉ lưu trên máy lead). Đặc tả nằm trong `plan.md` bản mới.
+File gốc của khách **không** đưa lên Git (chỉ lưu trên máy lead). Đặc tả nằm trong `docs/PLAN_TONG_THE.md` và `docs/PHAN_TICH_DU_LIEU.md`.
 
 ## Git
 Repo: [hoang89210/drillhub](https://github.com/hoang89210/drillhub)

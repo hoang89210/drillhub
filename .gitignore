@@ -40,3 +40,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# customer files (TGKT Miền Bắc): NEVER commit. Put them in private/ on your own machine.
+/private/
+/pilot-raw/
+*.pdf
+*.xlsx
+!tests/fixtures/synthetic/**/*.xlsx
