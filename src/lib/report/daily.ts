@@ -22,7 +22,7 @@ export interface DailyReport {
   downtime: { reason: string; hours: number }[];
   holesInProgress: { code: string; currentDepth: number; designDepth: number; pct: number }[];
   holesCompletedToday: string[];
-  alerts: { severity: string; message: string }[];
+  alerts: { severity: string; message: string; status: "open" | "ack" }[];
 }
 
 export function buildDailyReport(snap: DataSnapshot, date: string, alerts: AlertEvent[]): DailyReport {
@@ -51,7 +51,10 @@ export function buildDailyReport(snap: DataSnapshot, date: string, alerts: Alert
     downtime: downtimeByReason(snap.sessions, { from: date, to: date }),
     holesInProgress: after.filter((h) => h.status === "in_progress").map((h) => ({ code: h.code, currentDepth: h.currentDepth, designDepth: h.designDepth, pct: h.pct })),
     holesCompletedToday: after.filter((h) => h.status === "done" && !doneBefore.has(h.code)).map((h) => h.code),
-    alerts: alerts.filter((a) => a.date === date).map((a) => ({ severity: a.severity, message: a.message })),
+    // Lead 12:07 #7: open AND acknowledged alerts, each marked with its status.
+    alerts: alerts
+      .filter((a) => a.status !== "resolved")
+      .map((a) => ({ severity: a.severity, message: a.message, status: a.status === "ack" ? ("ack" as const) : ("open" as const) })),
   };
 }
 
@@ -94,8 +97,8 @@ ${kpi("Tiến độ", k.delayPct > 0 ? `Chậm ${fmt(k.delayPct)}%` : `Vượt $
 ${kpi("Hố khoan", `${k.holes.done}/${k.holes.total} xong`, `${k.holes.inProgress} đang khoan · ${k.holes.notStarted} chưa`)}
 </tr></table>
 
-<h3 style="font-size:15px;margin:20px 0 8px">Cảnh báo trong ngày (${r.alerts.length})</h3>
-${r.alerts.length ? `<ul style="margin:0;padding-left:18px">${r.alerts.map((a) => `<li style="margin:3px 0;font-size:13px"><b style="color:${sevColor[a.severity] ?? "#334155"}">[${esc(a.severity.toUpperCase())}]</b> ${esc(a.message)}</li>`).join("")}</ul>` : '<p style="font-size:13px;color:#64748b">Không có cảnh báo.</p>'}
+<h3 style="font-size:15px;margin:20px 0 8px">Cảnh báo chưa đóng (${r.alerts.length}: ${r.alerts.filter((a) => a.status === "open").length} mở, ${r.alerts.filter((a) => a.status === "ack").length} đã xác nhận)</h3>
+${r.alerts.length ? `<ul style="margin:0;padding-left:18px">${r.alerts.map((a) => `<li style="margin:3px 0;font-size:13px"><b style="color:${sevColor[a.severity] ?? "#334155"}">[${esc(a.severity.toUpperCase())}]</b> ${esc(a.message)} <span style="color:#64748b;font-size:12px">(${a.status === "ack" ? "đã xác nhận" : "mở"})</span></li>`).join("")}</ul>` : '<p style="font-size:13px;color:#64748b">Không có cảnh báo.</p>'}
 
 <h3 style="font-size:15px;margin:20px 0 8px">Năng suất theo máy</h3>
 <table style="border-collapse:collapse;width:100%"><tr><th ${th}>Máy</th><th ${th}>Mét khoan</th><th ${th}>Giờ chạy</th><th ${th}>Giờ dừng</th><th ${th}>Hiệu suất</th></tr>

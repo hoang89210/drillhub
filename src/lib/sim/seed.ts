@@ -70,6 +70,8 @@ const HIGHLAND: Stratum[] = [
 ];
 
 const RIG_CODES = ["KD-01", "KD-02", "KD-03", "KD-04", "KD-05"];
+/** Rigs created by the demo seed — the only ones the IoT simulator may generate readings for. */
+export const DEMO_RIG_CODES: ReadonlySet<string> = new Set(RIG_CODES);
 
 function chainage(distM: number): string {
   const km = Math.floor(distM / 1000);

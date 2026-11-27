@@ -152,8 +152,14 @@ export class PostgresRepository implements DrillRepository {
 
   // ---------------------------------------------------------------- bootstrap
   /** Create the project + snapshot rows (used for the SIMULATED demo seed and tests). */
-  async seedProject(snap: DataSnapshot): Promise<string> {
+  async seedProject(snap: DataSnapshot, opts: { onlyIfEmpty?: boolean } = {}): Promise<string | null> {
     return this.tx(async (c) => {
+      // Serialise concurrent cold starts; re-check inside the lock (idempotent auto-seed).
+      await c.query("select pg_advisory_xact_lock(hashtext('drillhub-demo-seed'))");
+      if (opts.onlyIfEmpty) {
+        const n = await c.query(`select count(*)::int as n from ${this.t("project")}`);
+        if (n.rows[0].n > 0) return null;
+      }
       const p = snap.project;
       const ins = await c.query(
         `insert into ${this.t("project")} (code, name, epc_contractor, boundary, start_date, end_date, timezone, is_demo, planned_boreholes, planned_meters)
@@ -355,7 +361,7 @@ export class PostgresRepository implements DrillRepository {
       const core = batch.coreRuns.find((c2) => c2.boreholeCode === s.boreholeCode && c2.fromDepth === s.fromDepth && c2.toDepth === s.toDepth);
       const rows = await one(
         `insert into ${this.t("drill_session")} (project_id, borehole_id, rig_id, work_date, ca, shift, depth_from_m, depth_to_m, run_hours, stop_hours, stop_reason, source, import_batch_id, core_recovery_pct, rqd_pct)
-         values ($1,$2,$3,$4,$5, case when $5 = 2 then 'night' else 'day' end, $6,$7,$8,$9,$10,$11,$12,$13,$14)
+         values ($1,$2,$3,$4,$5::smallint, case when $5::smallint = 2 then 'night' else 'day' end, $6,$7,$8,$9,$10,$11,$12,$13,$14)
          on conflict (project_id, work_date, ca, rig_id, borehole_id) do update set depth_from_m = excluded.depth_from_m, depth_to_m = excluded.depth_to_m,
            run_hours = excluded.run_hours, stop_hours = excluded.stop_hours, stop_reason = excluded.stop_reason, import_batch_id = excluded.import_batch_id,
            core_recovery_pct = excluded.core_recovery_pct, rqd_pct = excluded.rqd_pct
@@ -457,7 +463,10 @@ export class PostgresRepository implements DrillRepository {
         params,
       );
       const got = new Set(r.rows.map((x) => `${x.rig_id}|${iso(x.ts)}`));
-      for (const rd of chunk) flags.push(got.has(`${rigId.get(rd.rigCode)}|${new Date(rd.ts).toISOString()}`));
+      for (const rd of chunk) {
+        const k = `${rigId.get(rd.rigCode)}|${new Date(rd.ts).toISOString()}`;
+        flags.push(got.delete(k)); // first occurrence only (same key twice in one batch => 2nd rejected)
+      }
     }
     // Rig last position/status only moves forward in time (IOT-S06).
     await c.query(
@@ -557,12 +566,12 @@ export class PostgresRepository implements DrillRepository {
     return r.rowCount ?? 0;
   }
 
-  async autoResolve(ruleIds: string[], stillActive: Set<string>, at: string): Promise<number> {
+  async autoResolve(ruleIds: string[], stillActive: Set<string>, at: string, by = "auto"): Promise<number> {
     const pid = await this.pid();
     const r = await this.pool.query(
-      `update ${this.t("alert_event")} set status = 'resolved', resolved_at = $4, resolved_by = 'auto'
+      `update ${this.t("alert_event")} set status = 'resolved', resolved_at = $4, resolved_by = $5
         where project_id = $1 and status <> 'resolved' and rule_id = any($2::uuid[]) and not (dedupe_key = any($3::text[]))`,
-      [pid, ruleIds.filter(isUuid), [...stillActive], at],
+      [pid, ruleIds.filter(isUuid), [...stillActive], at, by],
     );
     return r.rowCount ?? 0;
   }
@@ -576,6 +585,33 @@ export class PostgresRepository implements DrillRepository {
        on conflict do nothing`,
       [isUuid(rec.id) ? rec.id : crypto.randomUUID(), pid, rec.date, rec.html ?? null, rec.recipients, rec.status, rec.error ?? null, rec.providerMessageId ?? null, rec.isTest, rec.status === "sent" ? rec.createdAt : null, rec.createdAt, JSON.stringify({ provider: rec.provider })],
     );
+  }
+
+  async wasReportSent(date: string): Promise<boolean> {
+    const pid = await this.pid();
+    const r = await this.pool.query(`select 1 from ${this.t("daily_report")} where project_id = $1 and report_date = $2 and not is_test and send_status = 'sent' limit 1`, [pid, date]);
+    return r.rows.length > 0;
+  }
+
+  async recordLoginFailure(keyHash: string, at: string): Promise<void> {
+    await this.pool.query(`insert into ${this.t("login_attempt")} (key_hash, created_at) values ($1, $2)`, [keyHash, at]);
+    // opportunistic cleanup (1 % of calls)
+    if (Math.random() < 0.01) await this.pool.query(`delete from ${this.t("login_attempt")} where created_at < now() - interval '1 day'`);
+  }
+
+  async countLoginFailures(keyHash: string, sinceIso: string): Promise<number> {
+    const r = await this.pool.query(`select count(*)::int as n from ${this.t("login_attempt")} where key_hash = $1 and created_at >= $2`, [keyHash, sinceIso]);
+    return r.rows[0].n;
+  }
+
+  async revokeSession(jti: string, expiresAt: string): Promise<void> {
+    await this.pool.query(`insert into ${this.t("revoked_session")} (jti, expires_at) values ($1, $2) on conflict (jti) do nothing`, [jti, expiresAt]);
+    if (Math.random() < 0.05) await this.pool.query(`delete from ${this.t("revoked_session")} where expires_at < now()`);
+  }
+
+  async isSessionRevoked(jti: string): Promise<boolean> {
+    const r = await this.pool.query(`select 1 from ${this.t("revoked_session")} where jti = $1`, [jti]);
+    return r.rows.length > 0;
   }
 
   async listDailyReports(limit = 50): Promise<DailyReportRecord[]> {

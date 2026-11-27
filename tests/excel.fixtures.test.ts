@@ -191,3 +191,13 @@ describe("provisional decisions (lead 12:07)", () => {
     expect(parsed!.fileErrors[0]).toMatch(/Thiếu sheet bắt buộc "Rigs"/);
   });
 });
+
+describe("QA PR2 #7 — b19 duplicate header", () => {
+  it.skipIf(!qaExists("excel", "broken/b19_duplicate_header_names.xlsx"))("reports 'duplicate column', not 'missing column'", async () => {
+    const { parsed } = await run("broken/b19_duplicate_header_names.xlsx");
+    expect(parsed!.accepted).toBe(false);
+    const msg = parsed!.fileErrors.join("\n");
+    expect(msg).toMatch(/xuất hiện nhiều lần|cột trùng/);
+    expect(msg).not.toMatch(/thiếu cột bắt buộc "Mã hố|thiếu cột bắt buộc "ma_ho/i);
+  });
+});

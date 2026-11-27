@@ -17,9 +17,21 @@ export async function runAlerts(repo: DrillRepository, snap: DataSnapshot, asOf:
   const current = evaluateAlerts(snap, rules, { asOf, now });
   if (!persist) return { current, inserted: [] as AlertEvent[], resolved: 0 };
   const enabled = rules.filter((r) => r.enabled).map((r) => r.id);
-  const resolved = await repo.autoResolve(enabled, new Set(current.map((e) => e.dedupeKey)), now.toISOString());
+  const disabled = rules.filter((r) => !r.enabled).map((r) => r.id);
+  const resolved =
+    (await repo.autoResolve(enabled, new Set(current.map((e) => e.dedupeKey)), now.toISOString())) +
+    // Disabling a rule closes its open/ack alerts (QA PR2 bug 4); re-enabling lets them fire again.
+    (disabled.length ? await repo.autoResolve(disabled, new Set(), now.toISOString(), "rule_disabled") : 0);
   const inserted = await repo.addAlertEvents(current);
   return { current, inserted, resolved };
+}
+
+/** Alerts for the daily report: today => persisted open + ack events (with status); past dates => re-evaluated. */
+export async function reportAlerts(repo: DrillRepository, snap: DataSnapshot, date: string): Promise<AlertEvent[]> {
+  const today = date === todayBangkok();
+  const { current } = await runAlerts(repo, snap, date, new Date(), today);
+  if (!today) return current;
+  return (await repo.listAlertEvents(500)).filter((e) => e.status !== "resolved");
 }
 
 export function appUrl(): string | undefined {
@@ -35,8 +47,7 @@ export async function sendDailyReport(opts: {
   isTest: boolean;
   recipients?: string[];
 }): Promise<DailyReportRecord> {
-  const { current } = await runAlerts(opts.repo, opts.snap, opts.date, new Date(), opts.date === todayBangkok());
-  const alerts: AlertEvent[] = current;
+  const alerts = await reportAlerts(opts.repo, opts.snap, opts.date);
   const report = buildDailyReport(opts.snap, opts.date, alerts);
   const html = renderReportHtml(report, { appUrl: appUrl() });
   const csv = renderReportCsv(report);

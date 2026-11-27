@@ -11,6 +11,10 @@ export function safe<A extends unknown[]>(fn: (...args: A) => Promise<Response>)
     try {
       return await fn(...args);
     } catch (e) {
+      if (e instanceof Error && e.name === "DbUnavailableError") {
+        // Never fake success when the DB is down (QA PR2 bug 1). Reason is a sanitized code.
+        return jsonError(503, "DB_NOT_READY", "Cơ sở dữ liệu chưa sẵn sàng — dữ liệu KHÔNG được ghi. Vui lòng thử lại sau.", undefined, { "retry-after": "30" });
+      }
       console.error("[api] unhandled", e instanceof Error ? `${e.name}: ${e.message}` : "unknown");
       return jsonError(500, "INTERNAL", "Lỗi hệ thống, vui lòng thử lại.");
     }

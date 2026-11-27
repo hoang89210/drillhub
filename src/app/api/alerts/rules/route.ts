@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { RULE_META, sanitizeRule } from "@/lib/alerts/rules";
 import { requirePermission } from "@/lib/auth/server";
-import { getRepository } from "@/lib/data";
+import { getLiveSnapshot, getRepository } from "@/lib/data";
+import { runAlerts } from "@/lib/services";
+import { todayBangkok } from "@/lib/util/dates";
 import { jsonError, safe } from "@/lib/http";
 
 export const GET = safe(async () => {
@@ -35,7 +37,10 @@ async function update(req: Request) {
     next[idx] = clean;
   }
   await repo.saveAlertRules(next);
-  return NextResponse.json({ rules: next });
+  // Re-evaluate now: disabled rules close their open alerts, changed thresholds apply immediately.
+  const { snap } = await getLiveSnapshot();
+  const { resolved } = await runAlerts(repo, snap, todayBangkok());
+  return NextResponse.json({ rules: next, resolved });
 }
 export const PUT = safe(update);
 export const POST = safe(update);

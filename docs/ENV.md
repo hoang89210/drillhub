@@ -11,11 +11,14 @@ Values never in git. Ops (Sa) sets them with `vercel env add`.
 | SESSION_SECRET | yes | yes (different) | Sign demo-login session cookie (HMAC-SHA256), ≥ 32 random chars. **Required** on Vercel: without it login returns 503. |
 | REPORT_TZ | `Asia/Bangkok` | same | |
 | EMAIL_DRY_RUN | `true` | `true` until Hoàng approves | DECISIONS #9 flag. `true`/`1` (or unset) **forces dry-run** whatever EMAIL_PROVIDER says. Real send only when `EMAIL_DRY_RUN=false` AND `EMAIL_PROVIDER=resend` AND `RESEND_API_KEY` set. |
-| EMAIL_PROVIDER | `dryrun` until key | `resend`/`smtp` | `dryrun` = store HTML in drill.daily_report + console log, status `dry_run`. Also forces dry-run (both flags supported). `smtp` not implemented yet ⇒ dry-run. |
+| EMAIL_PROVIDER | `dryrun` | `dryrun` until Hoàng approves | Real sends ONLY when `EMAIL_PROVIDER=resend` AND `EMAIL_DRY_RUN=false` AND `RESEND_API_KEY` set. Unset / `dryrun` / `smtp` (not implemented) ⇒ dry-run: HTML stored in drill.daily_report, status `dry_run`. A dry-run record does not mark the day as sent. |
 | RESEND_API_KEY | pending | pending | Needs user's Resend account. |
 | EMAIL_FROM | `onboarding@resend.dev` (default) | pending | e.g. `DrillHub <reports@verified-domain>`; `onboarding@resend.dev` only sends to the Resend account owner. |
 | REPORT_RECIPIENTS_FALLBACK | optional | optional | Comma list if drill.report_recipient empty. Default `hoang89210@gmail.com` (only test recipient, DECISIONS #9). |
-| DATA_SOURCE | `memory` | `memory` until DB applied | `memory` = SIMULATED Metro Line 5 data in-process (no DB). `postgres` = schema `drill` via DATABASE_URL (adapter: Phase 1). |
+| DATA_SOURCE | `memory` | `postgres` | `memory` = SIMULATED Metro Line 5 data in-process (no DB). `postgres` = ALL state in schema `drill` via DATABASE_URL. DB unreachable ⇒ pages show an error and APIs return **503 DB_NOT_READY** (never a silent memory fallback). |
+| DRILL_SEED_DEMO | unset | unset (preview) / `0` (prod) | Empty DB ⇒ auto-seed the labelled `is_demo=true` simulated project once (advisory lock, idempotent). Unset = on everywhere except `VERCEL_ENV=production`; `1` = force on, `0` = off. |
+| DRILL_PROJECT_CODE | unset | optional | Which `drill.project` the app shows; unset = most recently created. |
+| TRUST_PROXY | unset | unset | Off Vercel only: `1` = trust `x-real-ip`/`x-forwarded-for` for the login limiter. On Vercel only `x-vercel-forwarded-for` is used. |
 | APP_URL | optional | optional | Absolute base URL for links in the report email. |
 | DEMO_USERS_JSON | optional | optional | Override built-in demo users (`[{email, role, displayName, passwordHash: "scrypt$..."}]`). Passwords live only in `/workspace/secrets/drillhub-demo-accounts`. |
 | IMPORT_ACCEPT_ALIASES | unset | unset | `1` = also accept Vietnamese/English header aliases in Excel import (default exact template names). |
@@ -39,18 +42,41 @@ Responses: 202 `{received, accepted, duplicates, rejected, errors[]}`; 400 bad b
 
 Schema: apply `supabase/migrations/0003_align_decisions.sql` after 0001 + 0002 (additive, idempotent; aligns with DECISIONS.md + "Bổ sung 11:55").
 
-## DB connectivity check (`/api/health/db`)
+## Health endpoints
 
-Public (no auth), like `/api/health`; returns no row data and never the connection string or password:
-`{dbOk, configured, dataSource, currentUser, searchPath, schema, schemaTables, postgis, latencyMs, errorCode?, errorHint?}`.
-Runs `select 1, current_user, current_setting('search_path')` + table count in `DB_SCHEMA` + PostGIS version,
-4 s budget, cached 10 s per instance. HTTP 503 when configured but unreachable. `errorCode` is a SQLSTATE
-(`28P01` wrong password, `28000`/`XX000` pooler tenant/user, `3D000` no DB) or a Node code
-(`ENOTFOUND`, `ECONNREFUSED`, `timeout`, `tls_certificate`). `/api/health` includes a `db` summary.
-TLS: `sslmode` is stripped from `DATABASE_URL` and TLS is used without CA pinning for non-local hosts (Supabase pooler CA).
+- `GET /api/health` — public liveness `{ok, dataSource, time}`. Opens NO DB connection.
+- `GET /api/health/db` — public: `{ok: true|false}` only (HTTP 200 / 503).
+  With `Authorization: Bearer $CRON_SECRET` (Sa/ops) or an admin session it adds details:
+  `{dbOk, configured, currentUser, searchPath, schema, schemaTables, postgis, latencyMs, errorCode?, errorHint?}`.
+  Runs `select 1, current_user, current_setting('search_path')` + table count + PostGIS version, 4 s budget,
+  cached 10 s per instance. `errorCode` is a SQLSTATE (`28P01` wrong password, `28000`/`XX000` pooler user/tenant,
+  `3D000` no DB) or `ENOTFOUND`/`ECONNREFUSED`/`timeout`/`tls_certificate` — never the URL or password.
+  TLS: `sslmode` is stripped from `DATABASE_URL`; TLS without CA pinning for non-local hosts (Supabase pooler CA).
+
+  Example (Sa): `curl -H "Authorization: Bearer $CRON_SECRET" -H "x-vercel-protection-bypass: …" $PREVIEW/api/health/db`
+
+## Auth state (QA PR2 #5/#7)
+
+- Login limiter: FAILED attempts only, per IP and per email (sha256-hashed keys), 10 per 15 min ⇒ 429.
+  Stored in `drill.login_attempt` (0004) on Postgres ⇒ shared by all serverless instances; per-instance in memory mode.
+- Logout revokes the session id (`jti`) in `drill.revoked_session` until expiry; every page/API checks it.
+  Cookies issued before this change (no `jti`) are rejected once ⇒ users log in again.
+
+## Migration 0004 (Sa must apply on the shared DB, after 0003)
+
+`supabase/migrations/0004_qa_pr2_fixes.sql` (one transaction, idempotent): `core_recovery.recovery_pct` nullable (RQD-only rows);
+`is_demo` backfill; `daily_report` unique only for *sent* non-test reports (dry-run no longer blocks the day);
+new tables `drill.login_attempt`, `drill.revoked_session` with GRANT to drill_app, ENABLE+FORCE RLS, policy `drill_app_all`.
+0003 was revised for fresh installs only (role CHECK dropped before engineer→manager, duplicate pre-check, wrapped in a
+transaction) — re-running it on the shared DB is a no-op. Local checks: `bash scripts/test-migrations.sh`.
+
+### 0003 duplicates
+If 0003 stops with `duplicate keys exist`, keep the newest row per key, e.g.
+`delete from drill.drill_session a using drill.drill_session b where a.project_id=b.project_id and a.work_date=b.work_date and a.ca=b.ca and a.rig_id is not distinct from b.rig_id and a.borehole_id=b.borehole_id and a.created_at < b.created_at;`
+(same idea for soil_layer / core_recovery on `(borehole_id, depth_from_m)`), then re-run.
 
 ## Migration rule for new tables
 
 Every new table in `drill` must: `grant select, insert, update, delete ... to drill_app`, `enable` + `force row level security`,
 and `create policy drill_app_all ... to drill_app using (true) with check (true)` (default privileges only cover DML).
-0003's only new table, `drill.spt`, complies (lines 135–139).
+0003's `drill.spt` and 0004's `drill.login_attempt` / `drill.revoked_session` comply; `scripts/test-migrations.sh` checks every table.

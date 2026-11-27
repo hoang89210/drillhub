@@ -32,6 +32,15 @@ export default function ImportForm() {
 
   async function send(dryRun: boolean) {
     if (!file) return;
+    // Client-side guard (server re-checks): never upload a file over the 4 MB limit.
+    if (file.size > 4 * 1024 * 1024) {
+      setResp({ status: 413, body: { message: `File ${(file.size / 1048576).toFixed(1)} MB vượt giới hạn 4 MB — chưa tải lên.` } });
+      return;
+    }
+    if (!/\.xlsx$/i.test(file.name)) {
+      setResp({ status: 415, body: { message: "Chỉ nhận file .xlsx." } });
+      return;
+    }
     setBusy(true);
     setResp(null);
     const fd = new FormData();
@@ -39,7 +48,7 @@ export default function ImportForm() {
     fd.append("dryRun", dryRun ? "1" : "0");
     try {
       const res = await fetch("/api/import", { method: "POST", body: fd });
-      const body = (await res.json().catch(() => ({ message: `Lỗi máy chủ (HTTP ${res.status}).` }))) as Resp;
+      const body = (await res.json().catch(() => ({ message: res.status === 413 ? "File quá lớn (giới hạn 4 MB)." : `Lỗi máy chủ (HTTP ${res.status}).` }))) as Resp;
       setResp({ status: res.status, body });
       if (res.ok && body.imported) router.refresh();
     } catch {

@@ -72,9 +72,17 @@ export interface DrillRepository {
   /** Resolve open events by id (manual) — returns how many changed. */
   resolveAlertEvents(ids: string[], by: string, at: string): Promise<number>;
   /** Resolve open events of the given rules whose dedupeKey is not in `stillActive` (auto). */
-  autoResolve(ruleIds: string[], stillActive: Set<string>, at: string): Promise<number>;
+  autoResolve(ruleIds: string[], stillActive: Set<string>, at: string, by?: string): Promise<number>;
 
   addDailyReport(rec: DailyReportRecord): Promise<void>;
+  /** True when a real (status "sent", non-test) report exists for the day — dry-run/failed don't count. */
+  wasReportSent(date: string): Promise<boolean>;
+
+  // Auth state shared across serverless instances when on Postgres (QA PR2 #5/#7).
+  recordLoginFailure(keyHash: string, at: string): Promise<void>;
+  countLoginFailures(keyHash: string, sinceIso: string): Promise<number>;
+  revokeSession(jti: string, expiresAt: string): Promise<void>;
+  isSessionRevoked(jti: string): Promise<boolean>;
   listDailyReports(limit?: number): Promise<DailyReportRecord[]>;
 }
 

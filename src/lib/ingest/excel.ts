@@ -473,6 +473,10 @@ function locateHeader(ws: ExcelJS.Worksheet, spec: SheetSpec): { row: number; co
     }
   }
   if (!best || best.found.length === 0) return { error: `Sheet "${ws.name}" trống hoặc không có dòng tiêu đề.` };
+  // A repeated header is the real problem (QA b19): say "duplicate column", not "missing column".
+  if (best.dupes.length) {
+    return { error: `Sheet "${ws.name}": cột ${best.dupes.map((d) => `"${d}"`).join(", ")} xuất hiện nhiều lần ở dòng tiêu đề ${best.row} (cột trùng) — không xác định được cột nào đúng.` };
+  }
   const missing = spec.columns.filter((c) => c.required && !best!.cols.has(c.key)).map((c) => `"${c.header}"`);
   const dupNote = best.dupes.length ? ` Cột bị lặp: ${best.dupes.map((d) => `"${d}"`).join(", ")}.` : "";
   return {
