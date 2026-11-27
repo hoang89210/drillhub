@@ -142,15 +142,18 @@ Nhận xét: kết luận "NT-5 vượt cảnh báo 1 (70 mm)" khớp ngưỡng 
 | F-55 | Gửi email thật cho CĐT/TVGS/nhà thầu | Sau (cần domain Resend + duyệt) |
 
 ### 2.7 Dashboard, bản đồ mặt bằng, biểu đồ
+
+> **Yêu cầu anh Hoàng (27/11):** dashboard **không cần phức tạp**, nhưng bắt buộc có: (1) vị trí từng điểm/thiết bị quan trắc trên map kèm thông số, (2) biểu đồ inclinometer đo độ nghiêng/chuyển vị, (3) bản đồ **ảnh vệ tinh** thể hiện vị trí quan trắc. Bốn mục F-60, F-61, F-64, F-66 dưới đây là phạm vi dashboard M1; các mục khác làm gọn hoặc để sau.
+
 | Mã | Chức năng | Phase |
 |---|---|---|
-| F-60 | Dashboard theo dự án: tổng điểm theo cấp ngưỡng, điểm vướng/mất, cảnh báo đang mở, chu kỳ gần nhất | M1 |
-| F-61 | Mặt bằng điểm đo (MapLibre, VN-2000 sang WGS84), tô màu theo cấp ngưỡng | M1 |
-| F-62 | Bảng theo hạng mục, lọc chu kỳ, xem Δ gốc và Δ kỳ trước | M1 |
-| F-63 | Biểu đồ chuỗi thời gian: đỉnh tường, lún, nước ngầm, nghiêng, vết nứt | M1 |
-| F-64 | Biểu đồ profile inclinometer theo độ sâu (nhiều kỳ chồng) | M2 (cần profile); M1 vẽ cực trị theo thời gian |
-| F-65 | Vector chuyển vị đỉnh tường trên mặt bằng | M1 |
-| F-66 | Nền bản đồ ảnh vệ tinh/mặt bằng bố trí mốc của khách | Sau |
+| F-60 | Dashboard 1 trang theo dự án, bố cục đơn giản: thanh tóm tắt (số điểm theo cấp ngưỡng, cảnh báo đang mở, chu kỳ gần nhất) + map + panel biểu đồ | M1 |
+| F-61 | **Map vị trí điểm/thiết bị quan trắc** (MapLibre, VN-2000 sang WGS84), marker theo loại thiết bị (INC, mốc tường, mốc lún, giếng nước, nứt, cẩu, kingpost, văng chống), màu theo cấp ngưỡng; điểm vướng/mất hiện rõ. **Bấm vào điểm → popup thông số**: mã điểm, loại, giá trị kỳ mới nhất, Δ so gốc, Δ kỳ trước, tốc độ, ngưỡng 3 cấp, ngày đo, ghi chú; nút mở biểu đồ của điểm | M1 |
+| F-66 | **Nền ảnh vệ tinh** cho map (chuyển qua lại vệ tinh / bản đồ đường), zoom tới công trường. Nguồn tile miễn phí có ghi attribution (Esri World Imagery hoặc MapTiler free key, Sa cấp key qua env, không commit); tùy chọn phủ ảnh mặt bằng bố trí mốc của khách (M2) | M1 (ảnh vệ tinh); M2 (phủ mặt bằng khách) |
+| F-64 | **Biểu đồ inclinometer**: M1 vẽ chuyển vị/độ nghiêng lớn nhất theo thời gian cho từng ống INC-01..09, kèm 3 đường ngưỡng 70/100/140 mm và độ sâu xảy ra cực trị; chọn nhiều ống để so. M2 thêm profile theo độ sâu (nhiều kỳ chồng) khi có số đọc thô từ đầu đo | M1 (theo thời gian); M2 (profile độ sâu) |
+| F-63 | Biểu đồ chuỗi thời gian các hạng mục khác (đỉnh tường, lún, nước ngầm, nghiêng cẩu, vết nứt), mở từ popup điểm | M1 (gọn) |
+| F-62 | Bảng theo hạng mục, lọc chu kỳ, xem Δ gốc và Δ kỳ trước | M1 (gọn) |
+| F-65 | Vector chuyển vị đỉnh tường trên map | Sau |
 
 ### 2.8 Ghi chú hiện trường
 | Mã | Chức năng | Phase |
@@ -312,10 +315,10 @@ Form (M2) ───────────────────────�
 - **Nghiệm thu tuần 1:** import workbook thật thành công 11 sheet nguồn (7.1 chỉ đối chiếu); số điểm, số chu kỳ khớp bảng ở §1.4; số điểm vướng khớp 61 dòng ghi chú; 114 ô ngày INC bị đánh dấu `invalid`; test golden: NT-5, INC-01 (cực trị, đúng ô), một mốc lún, một giếng nước tính lại **trùng số cached trong Excel** trong dung sai (trừ các công thức Excel trỏ nhầm, phải liệt kê được).
 
 **Tuần 2, dashboard, biểu đồ, cảnh báo**
-- Dashboard, mặt bằng điểm đo màu theo cấp ngưỡng (điểm vướng/mất hiện rõ), bảng theo hạng mục, lọc chu kỳ.
+- Dashboard đơn giản 1 trang: map vị trí điểm quan trắc trên nền ảnh vệ tinh (chuyển được sang bản đồ đường), marker màu theo cấp ngưỡng, bấm điểm ra popup thông số; biểu đồ inclinometer theo thời gian kèm đường ngưỡng; biểu đồ thời gian các hạng mục khác mở từ popup.
 - Biểu đồ: chuỗi thời gian đỉnh tường/lún/nước/nghiêng/nứt; cực trị inclinometer theo thời gian; vector đỉnh tường.
 - Ngưỡng 3 cấp có hiệu lực theo thời gian; đánh giá sau mỗi lần import/tính lại; `alert_event` + ack/resolved; luật tăng tần suất đo; email **dry-run** + `notification_log`.
-- **Nghiệm thu:** với bộ ngưỡng được chọn, hệ thống sinh đúng cảnh báo cho NT-5 và INC-01 như kết luận trang 41 (xem câu hỏi ngưỡng); không cảnh báo cho hạng mục chưa có ngưỡng; dashboard < 3 s với dữ liệu 72 chu kỳ.
+- **Nghiệm thu:** với bộ ngưỡng được chọn, hệ thống sinh đúng cảnh báo cho NT-5 và INC-01 như kết luận trang 41 (xem câu hỏi ngưỡng); không cảnh báo cho hạng mục chưa có ngưỡng; dashboard < 3 s với dữ liệu 72 chu kỳ; map hiện đủ điểm trên nền vệ tinh, popup đúng thông số kỳ mới nhất; biểu đồ INC-01 có đường ngưỡng và cực trị khớp Excel (dung sai 0,5 mm, sau khi xử lý dấu âm/dương).
 
 **Tuần 3, xuất báo cáo**
 - Báo cáo chu kỳ và báo cáo tháng theo mục lục I–V (§2.9 F-81), khối chữ ký 3 bên, phụ lục đính kèm file có sẵn; xuất PDF.
@@ -460,7 +463,7 @@ Mỗi việc một PR nhỏ. Nghiệm thu bằng test.
 5. **T4, importer sheet 4, 5, 6, 7, 8, 9/10, rồi 2** (tóm tắt INC; ô ngày lỗi → `invalid` + giữ chuỗi gốc).
 6. **T5, ghi DB + tính lại:** ghi `meas_*`, tính `derived`/`derived_cycle` trong cùng transaction, `audit_log`; nút "Tính lại toàn dự án".
 7. **T6, ngưỡng và cảnh báo:** `threshold_set` có hiệu lực theo thời gian + điều kiện; sinh `alert_event`; email dry-run (F-50..F-54). **Không tự điền ngưỡng cho hạng mục chưa có**; riêng đỉnh tường chưa chốt giữa 40/66/133,5 và 70/100/140: cho cấu hình được, **không** hard-code một bộ.
-8. **T7, dashboard, bản đồ, biểu đồ** (F-60..F-65).
+8. **T7, dashboard, bản đồ, biểu đồ** (F-60, F-61, F-66 vệ tinh, F-64 inclinometer, F-63, F-62; F-65 để sau). Giữ đơn giản theo yêu cầu anh Hoàng.
 9. **T8, báo cáo chu kỳ và báo cáo tháng PDF** theo mục lục I–V và chữ ký 3 bên (F-80..F-85).
 Sau mỗi việc: cập nhật mục 8 (nhật ký) của file này.
 
