@@ -59,6 +59,13 @@ describe("M1 T1: monitor schema migration", () => {
     expect(sql).toMatch(/grant select, insert, update, delete on all tables in schema monitor to drill_app/);
   });
 
+  it("uses expression UNIQUE as indexes, never as table constraints (Postgres 42601)", () => {
+    expect(sql).not.toMatch(/unique\s*\([^)]*coalesce[\s\S]/);
+    expect(sql).toContain("create unique index if not exists reference_value_natural_key_idx");
+    expect(sql).toContain("create unique index if not exists derived_natural_key_idx");
+    expect(sql).toContain("create unique index if not exists import_batch_project_sha_idx");
+  });
+
   it("is written to be re-runnable", () => {
     expect(sql.match(/create table if not exists/g)?.length).toBe(24);
     expect(sql).toContain("where not exists (select 1 from monitor.instrument_type");

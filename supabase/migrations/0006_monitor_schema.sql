@@ -229,7 +229,8 @@ create table if not exists monitor.import_batch (
   created_by text not null
 );
 create index if not exists import_batch_project_ts_idx on monitor.import_batch (project_id, created_at desc);
-create index if not exists import_batch_sha_idx on monitor.import_batch (project_id, sha256);
+-- Upsert target for repeat imports of the same workbook.
+create unique index if not exists import_batch_project_sha_idx on monitor.import_batch (project_id, sha256);
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'survey_cycle_import_batch_id_fkey') then
     alter table monitor.survey_cycle add constraint survey_cycle_import_batch_id_fkey
@@ -355,9 +356,11 @@ create table if not exists monitor.reference_value (
   instrument_cycle_no int,
   source_ref text,
   created_at timestamptz not null default now(),
-  created_by text,
-  unique (cycle_id, instrument_id, quantity, coalesce(depth_m, -1), coalesce(direction, ''))
+  created_by text
 );
+-- Expression UNIQUE must be an index, not a table constraint (Postgres 42601).
+create unique index if not exists reference_value_natural_key_idx on monitor.reference_value
+  (cycle_id, instrument_id, quantity, coalesce(depth_m, -1), coalesce(direction, ''));
 create index if not exists reference_value_instrument_idx on monitor.reference_value (instrument_id, quantity);
 
 -- ---------------------------------------------------------------------------------------------
@@ -376,9 +379,10 @@ create table if not exists monitor.derived (
   algo_version text not null default 'm1',
   computed_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
-  created_by text,
-  unique (cycle_id, instrument_id, quantity, coalesce(depth_m, -1), coalesce(direction, ''))
+  created_by text
 );
+create unique index if not exists derived_natural_key_idx on monitor.derived
+  (cycle_id, instrument_id, quantity, coalesce(depth_m, -1), coalesce(direction, ''));
 create index if not exists derived_instrument_idx on monitor.derived (instrument_id, quantity);
 
 create table if not exists monitor.derived_cycle (
@@ -390,6 +394,7 @@ create table if not exists monitor.derived_cycle (
   algo_version text not null default 'm1',
   computed_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
+  created_by text,
   unique (cycle_id, quantity)
 );
 

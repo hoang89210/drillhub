@@ -13,7 +13,7 @@
 |---|---:|---:|
 | Unit (Δ, lún, ngưỡng, schema, PDF) | 10 | 0 |
 | Golden G-01…G-08 | 20 | 0 |
-| **Tổng** | **30** | **0** |
+| **Tổng** | **31** | **0** |
 
 ### Chi tiết golden (pilot workbook)
 
@@ -36,13 +36,40 @@
 
 ---
 
-## 2. E2E (QA-3)
+## 2. E2E local (QA-3) — **10/10 PASS**
 
-| ID | Trạng thái | Lý do |
+Chạy trên `supabase start` (Docker local) + `npm run dev -- --port 3100`, file pilot qua `PILOT_XLSX_PATH`, không deploy Vercel.
+
+| ID | Kết quả |
+|---|---|
+| E-00 dev server up | PASS |
+| E-01 login admin | PASS |
+| E-02 import workbook (4.321 dòng, 20.353 derived) | PASS |
+| E-03 summary (301 điểm, 762 cảnh báo mở) | PASS |
+| E-04 dashboard render | PASS |
+| E-07 ack + resolve alert | PASS |
+| E-08 report PDF | PASS |
+| E-09 viewer không import (403) | PASS |
+| E-09 bad import rejected (400) | PASS |
+
+Lệnh: `npm run test:e2e-local` (cần `DATABASE_URL`, `PILOT_XLSX_PATH`, dev server chạy).
+
+### Bug E2E đã phát hiện và sửa (đều là S1/S2)
+
+| Bug | Triệu chứng | Fix |
 |---|---|---|
-| E-01…E-09 | **BLOCKED** | Migration `0006` chưa áp production/preview (chờ lead + Sa backup); Vercel preview bypass = 0; chưa seed project trên DB shared |
+| `unique(...coalesce...)` inline | Postgres 42601, migration không apply | Đổi thành `CREATE UNIQUE INDEX` |
+| `import_batch` thiếu unique `(project_id, sha256)` | Upsert import lỗi | Thêm unique index |
+| `derived_cycle` thiếu `created_by` | Import 500 | Thêm cột |
+| `expand()` không chèn subquery `$C`/`$I` | Param type error / uuid error | Sửa helper expansion |
+| `batchId` random khi re-import | FK `survey_cycle` sai | UUID ổn định theo project+sha |
+| `notification_log` FK sau `ON CONFLICT DO NOTHING` | Import lại 500 | `DO UPDATE ... RETURNING id` |
+| Ngưỡng lưu unit `mm` cứng | Ngưỡng nghiêng sai đơn vị | Dùng `t.unit` từ profile |
+| Tên ngưỡng `vector_xy` vs `vector_xy_mm` | Không sinh cảnh báo | Chuẩn hóa tên đại lượng |
+| `condition: {}` bị coi là có điều kiện | Mọi alert bị bỏ | Coi object rỗng là unconditional |
+| `DEMO_USERS_JSON` chứa `$` trong `.env.local` | Login local 401 (dotenv expand) | Set env trực tiếp khi chạy server |
 
-Checklist E2E vẫn trong `TESTPLAN-m1.md` §3.4 — chạy khi Sa sẵn sàng.
+**E2E production/preview vẫn BLOCKED** (chưa backup/áp migration, chưa bypass) — theo đúng lựa chọn "chưa deploy".
 
 ---
 

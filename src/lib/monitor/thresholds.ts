@@ -50,7 +50,7 @@ function inUnit(value: number, from: string, to: string): number {
 }
 
 function conditionMatches(t: Threshold, height: number | undefined): boolean {
-  if (!t.condition) return true;
+  if (!t.condition || Object.keys(t.condition).length === 0) return true;
   if (height === undefined) return false; // never guess which branch applies
   if (t.condition.h_lt_m !== undefined && !(height < t.condition.h_lt_m)) return false;
   if (t.condition.h_gt_m !== undefined && !(height > t.condition.h_gt_m)) return false;
@@ -59,6 +59,20 @@ function conditionMatches(t: Threshold, height: number | undefined): boolean {
 
 function magnitude(value: number, basis: string): number {
   return basis === "abs" ? Math.abs(value) : value;
+}
+
+/** Threshold names in Excel/import omit the unit suffix; derived rows carry it. */
+function normalizeQuantity(q: string): string {
+  return q.replace(/_(mm|cm|m|ratio|percent|mm_month|m_month)$/i, "");
+}
+
+function quantityMatches(thresholdQuantity: string, derivedQuantity: string): boolean {
+  const t = normalizeQuantity(thresholdQuantity);
+  const d = normalizeQuantity(derivedQuantity);
+  if (t === d) return true;
+  // INC sheet stores one absolute limit for both directions.
+  if (t === "max_disp_abs" && d.startsWith("max_disp_")) return true;
+  return false;
 }
 
 /** One derived value can match at most one threshold at a time. */
@@ -71,7 +85,7 @@ export function evaluateAlerts(
   for (const d of derived) {
     const typeCode = ctx.typeByInstrument?.[d.instrumentId];
     const candidates = thresholds.filter((t) => {
-      if (t.quantity !== d.quantity) return false;
+      if (!quantityMatches(t.quantity, d.quantity)) return false;
       if (t.instrumentId && t.instrumentId !== d.instrumentId) return false;
       if (!t.instrumentId && typeCode && t.typeCode && t.typeCode !== typeCode) return false;
       if (!t.instrumentId && !t.typeCode) return false;
