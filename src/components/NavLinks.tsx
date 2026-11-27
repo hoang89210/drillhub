@@ -9,6 +9,8 @@ const LINKS = [
   { href: "/dashboard", label: "Quan trắc" },
   { href: "/entry", label: "Nhập liệu" },
   { href: "/projects", label: "Dự án" },
+  { href: "/portal", label: "Cổng xem" },
+  { href: "/access", label: "Quyền" },
 ];
 
 export default function NavLinks() {

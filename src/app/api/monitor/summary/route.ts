@@ -3,6 +3,7 @@ import { requirePermission } from "@/lib/auth/server";
 import { jsonError, safe } from "@/lib/http";
 import { dataSource, getPool } from "@/lib/data";
 import { getMonitorSummary } from "@/lib/monitor/summary";
+import { accessibleProjectIds, requireProjectAccess } from "@/lib/auth/projectAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ export const GET = safe(async (req: Request) => {
   if (s instanceof Response) return s;
   const requested = new URL(req.url).searchParams.get("projectId") ?? undefined;
   const projectId = requested ?? await firstProjectId();
+  if (projectId && !(await requireProjectAccess(s, projectId))) return jsonError(403, "FORBIDDEN_PROJECT", "Không có quyền xem dự án này.");
   if (!projectId) return NextResponse.json({
     points: [], series: {}, thresholds: [], counts: { total: 0, level1: 0, level2: 0, level3: 0, openAlerts: 0 },
     note: "Chưa có dữ liệu quan trắc (DATA_SOURCE=memory hoặc chưa seed dự án).",
