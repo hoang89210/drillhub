@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/", label: "Trang chủ" },
   { href: "/dashboard", label: "Quan trắc" },
+  { href: "/inclinometer", label: "Inclinometer" },
   { href: "/entry", label: "Nhập liệu" },
   { href: "/projects", label: "Dự án" },
   { href: "/portal", label: "Cổng xem" },

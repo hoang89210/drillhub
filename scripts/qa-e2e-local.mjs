@@ -384,6 +384,14 @@ if (!pilot) {
   check("M3-33 PDF embeds Vietnamese font", fontPdf.ok && fontBuf.toString("latin1").includes("Geist"),
     `status=${fontPdf.status} bytes=${fontBuf.byteLength}`);
 
+  // ---- Inclinometer dashboard ----
+  const incPage = await fetch(`${BASE}/inclinometer?projectId=${PROJECT}`, { headers: { cookie }, redirect: "manual" });
+  check("M3-34 inclinometer page renders", incPage.status === 200, `status=${incPage.status}`);
+  const incApi = await fetch(`${BASE}/api/monitor/incl-profiles?projectId=${PROJECT}`, { headers: { cookie } });
+  const incBody = await incApi.json().catch(() => ({}));
+  check("M3-35 inclinometer profile API", incApi.ok && (incBody.instruments?.length ?? 0) >= 1 && (incBody.readings?.length ?? 0) >= 1,
+    `status=${incApi.status} instruments=${incBody.instruments?.length} readings=${incBody.readings?.length} cycles=${incBody.cycles?.length}`);
+
   const bad = await fetch(`${BASE}/api/monitor/import`, {
     method: "POST", headers: { cookie, "content-type": "application/json" }, body: "{}",
   });
