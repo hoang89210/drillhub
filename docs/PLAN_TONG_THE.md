@@ -292,7 +292,7 @@ Form (M2) ───────────────────────�
 | **M1** | MVP quan trắc cho TGKT Miền Bắc | 4 tuần | `m1` | Chưa bắt đầu |
 | M2 | Nhập hiện trường, ảnh, nhiều dự án, profile inclinometer, file máy đo | 3–4 tuần | `m2` | Batch 1+2 xong (QA local pass); tag `m2` chưa |
 | M3 | Cổng cho TVGS/CĐT, phân quyền theo dự án, email thật | khoảng 3 tuần | `m3` | Batch 1+2 + bugfix xong (QA local); email thật cần domain + duyệt; tag `m3` chưa |
-| M4 | Thiết bị tự động | chưa ước lượng | `m4` | Chỉ khi khách có thiết bị |
+| M4 | Thiết bị tự động | chưa ước lượng | `m4` | **HOLD** — chờ specs thiết bị (xem mục M4) |
 
 ### M0, Dọn nền (1–2 ngày)
 **Việc:** gỡ code khoan; sửa kiểm tra "sẵn sàng" để đăng nhập chỉ cần 3 bảng xác thực; gỡ hai cron `iot-tick`, `daily-report`; tạo schema `monitor`; trang chủ tạm "DrillHub Quan trắc, đang xây dựng".
@@ -336,9 +336,17 @@ Form nhập tay cho từng kiểu đo; nhập trên điện thoại kể cả m�
 ### M3, Cổng cho TVGS/CĐT (khoảng 3 tuần)
 Tài khoản thật, phân quyền theo dự án, cổng xem mặt bằng, chuỗi thời gian, cảnh báo; email thật tới người ngoài khi có domain và được duyệt. **Nghiệm thu:** TVGS đăng nhập chỉ thấy dự án của mình, tải báo cáo đã phát hành, không sửa được dữ liệu.
 
-### M4, Thiết bị tự động
-Chỉ làm khi khách có thiết bị tự ghi; chưa thiết kế.
+### M4, Thiết bị tự động — HOLD (chờ specs từ khách)
 
+Quyết định 28/11/2026: **chưa làm**. Không bịa giao thức/thiết bị. Trước khi thiết kế cần客户提供 đủ:
+
+1. **Thiết bị**: hãng / model (inclinometer tự ghi, mực nước, crack meter…), datasheet nếu có.
+2. **Giao thức & chiều**: thiết bị đẩy (HTTP webhook / MQTT / …) hay server kéo (poll API hãng).
+3. **Xác thực**: API key / Bearer token / MQTT credentials (không commit secret).
+4. **Payload mẫu**: 1 bản tin JSON/CSV thật (số có thể thay bằng số mô phỏng), đơn vị, timestamp, mã điểm.
+5. **Tần suất & số lượng điểm**, có cần lưu số đọc thô riêng không.
+
+Khi có specs: Dev theo nhịp `feat/m4-…` → migration (schema `monitor`, không đụng `amc_*`/bảng `drill` business) → API ingest có xác thực + idempotency → UI giám sát trạng thái thiết bị → QA local → merge. Không deploy khi chưa có duyệt của lead.
 ### Việc cố ý không làm trong M0–M1
 - Không phát triển thêm module khoan; không áp migration 0005.
 - Không force-push để xóa hash mật khẩu cũ trong lịch sử, trừ khi anh Hoàng quyết.
@@ -556,4 +564,5 @@ Sau mỗi việc: cập nhật mục 8 (nhật ký) của file này.
 | 28/11 (M3 batch 2 — QA) | tsc/lint/build PASS; E2E local **42/42** (issue/supersede/download/send dry-run/403). Fix attachment ON CONFLICT(id). Merge `main`. Email thật vẫn tắt. Không deploy. |
 | 28/11 (M3 bugfix — QA) | 3 batch xong: map worker public (hết "1 Issue"), biểu đồ có data, filter kỳ, nhập Excel (dryRun preview), font PDF Geist. Gate + golden 31/31 + E2E **46/46**. Merge `main`. Không deploy. |
 | 28/11 (M3 incl dashboard — QA) | Ẩn điểm không có số liệu mặc định + filter loại đo; thêm `/inclinometer` (profile A/B theo độ sâu, so sánh kỳ, cực trị khi có scale). Gate + golden + E2E **48/48**. Không deploy. |
+| 28/11 (M4 — HOLD) | Chuyển M4 sang làm sau: chờ khách cung cấp hãng/model, giao thức, xác thực, payload mẫu, tần suất. Không bịa thiết bị/giao thức, không code M4 lúc này. |
 | 27/11 (lead duyệt) | Anh Hoàng duyệt merge stack M1 (T1–T9 + QA) vào `main` bằng merge commit. **Chưa deploy**: chưa áp migration production, chưa deploy Vercel; DIRECT_URL / VERCEL_TOKEN chưa được set trong shell. |
