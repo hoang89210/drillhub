@@ -2,7 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, sessionSecret, verifySession } from "@/lib/auth/session";
 
 /** Public paths: login, health, and cron (cron routes check Bearer $CRON_SECRET themselves). */
-const PUBLIC = [/^\/login$/, /^\/api\/auth\/login$/, /^\/api\/health(\/db)?$/, /^\/api\/cron\//];
+const PUBLIC = [
+  /^\/login$/, /^\/api\/auth\/login$/, /^\/api\/health(\/db)?$/, /^\/api\/cron\//,
+  /^\/maplibre-gl-worker\.mjs$/, // MapLibre module worker — no session, loaded by the browser.
+];
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
