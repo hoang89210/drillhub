@@ -387,6 +387,8 @@ if (!pilot) {
   // ---- Inclinometer dashboard ----
   const incPage = await fetch(`${BASE}/inclinometer?projectId=${PROJECT}`, { headers: { cookie }, redirect: "manual" });
   check("M3-34 inclinometer page renders", incPage.status === 200, `status=${incPage.status}`);
+  const incNoParam = await fetch(`${BASE}/inclinometer`, { headers: { cookie }, redirect: "manual" });
+  check("M3-36 inclinometer page defaults a project", incNoParam.status === 200, `status=${incNoParam.status}`);
   const incApi = await fetch(`${BASE}/api/monitor/incl-profiles?projectId=${PROJECT}`, { headers: { cookie } });
   const incBody = await incApi.json().catch(() => ({}));
   check("M3-35 inclinometer profile API", incApi.ok && (incBody.instruments?.length ?? 0) >= 1 && (incBody.readings?.length ?? 0) >= 1,

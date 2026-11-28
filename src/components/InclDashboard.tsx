@@ -19,7 +19,9 @@ const diff = (r: Reading, axis: "A" | "B"): number | undefined => {
   return plus === undefined || minus === undefined ? undefined : plus - minus;
 };
 
-export default function InclDashboard({ projectId }: { projectId: string }) {
+export default function InclDashboard({ initialProjectId }: { initialProjectId: string }) {
+  const [projectId, setProjectId] = useState(initialProjectId);
+  const [projects, setProjects] = useState<Array<{ id: string; code: string; name: string }>>([]);
   const [data, setData] = useState<ProfileData>({ instruments: [], cycles: [], readings: [], derived: [] });
   const [instrumentId, setInstrumentId] = useState("");
   const [cycleNo, setCycleNo] = useState<number | undefined>();
@@ -27,6 +29,17 @@ export default function InclDashboard({ projectId }: { projectId: string }) {
   const [compare, setCompare] = useState<ProfileData | null>(null);
   const [message, setMessage] = useState("");
   const chartNode = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    fetch("/api/monitor/projects")
+      .then((r) => r.json())
+      .then((d) => {
+        const list = (d.projects ?? []) as Array<{ id: string; code: string; name: string }>;
+        setProjects(list);
+        if (!projectId && list[0]) setProjectId(list[0].id);
+      })
+      .catch(() => undefined);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!projectId) return;
@@ -103,7 +116,13 @@ export default function InclDashboard({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 rounded border border-line bg-panel p-4 md:grid-cols-4">
+      <div className="grid gap-3 rounded border border-line bg-panel p-4 md:grid-cols-5">
+        <label className="text-xs text-muted">Dự án
+          <select className="input mt-1 w-full" value={projectId} onChange={(e) => { setProjectId(e.target.value); setInstrumentId(""); setCycleNo(undefined); }}>
+            <option value="">— chọn —</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
+          </select>
+        </label>
         <label className="text-xs text-muted">Điểm INC
           <select className="input mt-1 w-full" value={instrumentId} onChange={(e) => setInstrumentId(e.target.value)}>
             <option value="">— chọn —</option>

@@ -10,7 +10,7 @@
 | `npm run lint` | PASS |
 | `next build` | PASS |
 | Golden M1 | 31/31 PASS |
-| E2E local | **48/48** PASS |
+| E2E local | **49/49** PASS |
 
 ## Fix 1 — Điểm quan trắc không có số liệu
 
@@ -34,6 +34,10 @@
 |---|---|---|
 | M3-34 | `/inclinometer` render | PASS |
 | M3-35 | API profile INC (9 instruments, 2 readings, 2 cycles) | PASS |
+| M3-36 | `/inclinometer` không truyền `projectId` vẫn tự chọn project có INC | PASS |
+
+## Fix sau QA
+Khi vào `/inclinometer` không kèm `?projectId=...`, API trả **400 "Thiếu projectId"** nên trang trống. Đã sửa: server component tự chọn project có nhiều instrument inclinometer nhất; client thêm dropdown **Dự án** để đổi project.
 
 ## Verdict
 
