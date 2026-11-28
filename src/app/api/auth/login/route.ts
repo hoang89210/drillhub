@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { authenticate } from "@/lib/auth/users";
+import { authenticateDbUser } from "@/lib/auth/dbUsers";
 import { SESSION_COOKIE, SESSION_TTL_S, sessionSecret, signSession } from "@/lib/auth/session";
 import { jsonError, safe } from "@/lib/http";
 import { getAuthStore } from "@/lib/data";
@@ -29,7 +30,8 @@ export const POST = safe(async (req: Request) => {
   if (counts.some((n) => n >= LOGIN_MAX_FAILURES)) {
     return jsonError(429, "RATE_LIMITED", "Thử đăng nhập sai quá nhiều lần. Vui lòng đợi 15 phút.", undefined, { "Retry-After": String(LOGIN_WINDOW_MS / 1000) });
   }
-  const user = authenticate(body.email, body.password);
+  const dbUser = await authenticateDbUser(body.email, body.password).catch(() => null);
+  const user = dbUser ?? authenticate(body.email, body.password);
   if (!user) {
     const at = new Date().toISOString();
     await Promise.all(keys.map((k) => repo.recordLoginFailure(k, at)));

@@ -4,6 +4,7 @@ import { dataSource, getPool } from "@/lib/data";
 import { getMonitorSummary } from "@/lib/monitor/summary";
 import { buildReportData } from "@/lib/report/data";
 import { renderReportPdf } from "@/lib/report/pdf";
+import { requireProjectAccess } from "@/lib/auth/projectAccess";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,6 +26,7 @@ export const GET = safe(async (req: Request) => {
     projectId = r.rows[0]?.id;
   }
   if (!projectId) return jsonError(404, "NO_PROJECT", "Chưa có dự án trong hệ thống.");
+  if (!(await requireProjectAccess(s, projectId))) return jsonError(403, "FORBIDDEN_PROJECT", "Không có quyền xem dự án này.");
 
   const [summary, projectQ, partiesQ] = await Promise.all([
     getMonitorSummary(projectId),

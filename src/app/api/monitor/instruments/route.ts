@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/server";
 import { jsonError, safe } from "@/lib/http";
 import { dataSource, getPool } from "@/lib/data";
+import { requireProjectAccess } from "@/lib/auth/projectAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ export const GET = safe(async (req: Request) => {
   const url = new URL(req.url);
   const projectId = url.searchParams.get("projectId");
   if (!projectId || !/^[0-9a-f-]{36}$/i.test(projectId)) return jsonError(400, "BAD_PROJECT", "Thiếu projectId.");
+  if (!(await requireProjectAccess(s, projectId))) return jsonError(403, "FORBIDDEN_PROJECT", "Không có quyền xem dự án này.");
   const typeCode = url.searchParams.get("typeCode");
   const q = typeCode
     ? await getPool().query(
