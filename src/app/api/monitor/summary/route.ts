@@ -24,7 +24,11 @@ export const GET = safe(async (req: Request) => {
     note: "Chưa có dữ liệu quan trắc (DATA_SOURCE=memory hoặc chưa seed dự án).",
   });
   try {
-    return NextResponse.json(await getMonitorSummary(projectId));
+    const cycleRaw = new URL(req.url).searchParams.get("cycleNo");
+  const cycleNo = cycleRaw && /^\d+$/.test(cycleRaw) ? Number(cycleRaw) : undefined;
+  const toDateRaw = new URL(req.url).searchParams.get("toDate");
+  const toDate = toDateRaw && /^\d{4}-\d{2}-\d{2}$/.test(toDateRaw) ? toDateRaw : undefined;
+  return NextResponse.json(await getMonitorSummary(projectId, { cycleNo, toDate }));
   } catch {
     return jsonError(503, "DB_NOT_READY", "Chưa đọc được dữ liệu quan trắc.");
   }

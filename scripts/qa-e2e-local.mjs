@@ -347,6 +347,43 @@ if (!pilot) {
     check("M3-24 report id present", false, "no issued report id");
   }
 
+  // ---- M3 bugfix batches A/B/C ----
+  const worker = await fetch(`${BASE}/maplibre-gl-worker.mjs`, { method: "HEAD" });
+  check("M3-30 maplibre worker public", worker.status === 200, `status=${worker.status}`);
+
+  const filtered = await fetch(`${BASE}/api/monitor/summary?projectId=${PROJECT}&toDate=2026-07-31`, { headers: { cookie } });
+  const filteredBody = await filtered.json().catch(() => ({}));
+  check("M3-31 summary cycle filter", filtered.ok && (filteredBody.counts?.total ?? 0) > 0,
+    `status=${filtered.status} points=${filteredBody.counts?.total}`);
+
+  const ExcelJS = (await import("exceljs")).default;
+  const pool3 = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: false });
+  const point = await pool3.query("select code from monitor.instrument where project_id=$1 and type_code=$2 order by code limit 1", [PROJECT, "settlement"]);
+  await pool3.end();
+  if (point.rows[0]?.code) {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("nhap");
+    ws.addRow(["Mã điểm", "Cao độ H (m)", "Ghi chú"]);
+    ws.addRow([point.rows[0].code, 9.987, "E2E synthetic"]);
+    const xbuf = await wb.xlsx.writeBuffer();
+    const fd = new FormData();
+    fd.set("file", new Blob([xbuf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), "e2e-nhap.xlsx");
+    fd.set("projectId", PROJECT);
+    fd.set("typeCode", "settlement");
+    fd.set("cycleNo", "99");
+    fd.set("surveyedAt", "2026-11-28");
+    fd.set("dryRun", "true");
+    const xl = await fetch(`${BASE}/api/monitor/measurements/excel`, { method: "POST", headers: { cookie }, body: fd });
+    const xlBody = await xl.json().catch(() => ({}));
+    check("M3-32 Excel preview maps readings", xl.ok && (xlBody.matched ?? 0) >= 1,
+      `status=${xl.status} matched=${xlBody.matched} unknown=${(xlBody.unknown ?? []).length}`);
+  } else check("M3-32 settlement point", false, "missing");
+
+  const fontPdf = await fetch(`${BASE}/api/monitor/report?projectId=${PROJECT}&kind=monthly`, { headers: { cookie } });
+  const fontBuf = Buffer.from(await fontPdf.arrayBuffer());
+  check("M3-33 PDF embeds Vietnamese font", fontPdf.ok && fontBuf.toString("latin1").includes("Geist"),
+    `status=${fontPdf.status} bytes=${fontBuf.byteLength}`);
+
   const bad = await fetch(`${BASE}/api/monitor/import`, {
     method: "POST", headers: { cookie, "content-type": "application/json" }, body: "{}",
   });

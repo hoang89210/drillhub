@@ -291,7 +291,7 @@ Form (M2) ───────────────────────�
 | **M0** | Dọn nền | 1–2 ngày | `m0` | **PR #5 đang mở**, chờ duyệt |
 | **M1** | MVP quan trắc cho TGKT Miền Bắc | 4 tuần | `m1` | Chưa bắt đầu |
 | M2 | Nhập hiện trường, ảnh, nhiều dự án, profile inclinometer, file máy đo | 3–4 tuần | `m2` | Batch 1+2 xong (QA local pass); tag `m2` chưa |
-| M3 | Cổng cho TVGS/CĐT, phân quyền theo dự án, email thật | khoảng 3 tuần | `m3` | Batch 1+2 xong (QA local); email thật cần domain + duyệt; tag `m3` chưa |
+| M3 | Cổng cho TVGS/CĐT, phân quyền theo dự án, email thật | khoảng 3 tuần | `m3` | Batch 1+2 + bugfix xong (QA local); email thật cần domain + duyệt; tag `m3` chưa |
 | M4 | Thiết bị tự động | chưa ước lượng | `m4` | Chỉ khi khách có thiết bị |
 
 ### M0, Dọn nền (1–2 ngày)
@@ -554,4 +554,5 @@ Sau mỗi việc: cập nhật mục 8 (nhật ký) của file này.
 | 28/11 (M3 batch 1 — QA) | tsc/lint/build PASS; 0008 → 28 bảng; E2E local **34/34** (user thật, portal scope, 403 cross-project). Filter projects API theo membership. Merge `main`. Không deploy; email thật vẫn tắt. |
 | 28/11 (M3 batch 2 — DEV) | Phát hành báo cáo (`report_export` issued/superseded, bytes + sha256 + chữ ký 3 bên), API list/download/send, gửi email qua Resend **mặc định dry-run** + `notification_log`, UI `/reports` và widget trong `/portal`. **Chưa test** — chờ model QA. |
 | 28/11 (M3 batch 2 — QA) | tsc/lint/build PASS; E2E local **42/42** (issue/supersede/download/send dry-run/403). Fix attachment ON CONFLICT(id). Merge `main`. Email thật vẫn tắt. Không deploy. |
+| 28/11 (M3 bugfix — QA) | 3 batch xong: map worker public (hết "1 Issue"), biểu đồ có data, filter kỳ, nhập Excel (dryRun preview), font PDF Geist. Gate + golden 31/31 + E2E **46/46**. Merge `main`. Không deploy. |
 | 27/11 (lead duyệt) | Anh Hoàng duyệt merge stack M1 (T1–T9 + QA) vào `main` bằng merge commit. **Chưa deploy**: chưa áp migration production, chưa deploy Vercel; DIRECT_URL / VERCEL_TOKEN chưa được set trong shell. |

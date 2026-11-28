@@ -35,6 +35,8 @@ export default function ManualEntryForm({ initialProjectId }: { initialProjectId
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState(0);
+  const [excelFile, setExcelFile] = useState<File | null>(null);
+  const [excelBusy, setExcelBusy] = useState(false);
   const replay = async () => {
     const result = await replayEntries(async (payload) => {
       const res = await fetch("/api/monitor/measurements", {
@@ -102,6 +104,27 @@ export default function ManualEntryForm({ initialProjectId }: { initialProjectId
     }
   };
 
+  const previewExcel = async () => {
+    if (!excelFile || !projectId) return;
+    setExcelBusy(true); setMessage("");
+    const fd = new FormData();
+    fd.set("file", excelFile);
+    fd.set("projectId", projectId);
+    fd.set("typeCode", typeCode);
+    fd.set("cycleNo", String(cycleNo));
+    fd.set("surveyedAt", surveyedAt);
+    fd.set("surveyor", surveyor);
+    fd.set("dryRun", "true");
+    try {
+      const res = await fetch("/api/monitor/measurements/excel", { method: "POST", body: fd });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setMessage(d.message ?? "Không đọc được file Excel."); return; }
+      const all = (d.allReadings ?? []) as Array<{ instrumentId: string } & Partial<Reading>>;
+      setReadings((prev) => ({ ...prev, ...Object.fromEntries(all.map((r) => [r.instrumentId, { ...(prev[r.instrumentId] ?? { instrumentId: r.instrumentId }), ...r }])) }));
+      setMessage(`Đã đọc ${d.matched} điểm từ Excel${d.unknown?.length ? ` · ${d.unknown.length} mã không khớp` : ""}. Kiểm tra bảng rồi bấm "Lưu chu kỳ này".`);
+    } finally { setExcelBusy(false); }
+  };
+
   return (
     <div className="space-y-4">
       <div className="grid gap-3 rounded border border-line bg-panel p-4 md:grid-cols-4">
@@ -125,6 +148,15 @@ export default function ManualEntryForm({ initialProjectId }: { initialProjectId
         <label className="text-xs text-muted md:col-span-2">Người đo
           <input className="input mt-1 w-full" value={surveyor} onChange={(e) => setSurveyor(e.target.value)} placeholder="Tên người đo" />
         </label>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 rounded border border-line bg-panel p-3 text-xs text-muted">
+        <b className="text-sm">Nhập nhanh từ Excel</b>
+        <input className="input w-72" type="file" accept=".xlsx,.xls" onChange={(e) => setExcelFile(e.target.files?.[0] ?? null)} />
+        <button className="btn" disabled={excelBusy || !excelFile || !projectId} onClick={() => void previewExcel()}>
+          {excelBusy ? "Đang đọc…" : "Đọc Excel vào bảng"}
+        </button>
+        <span>Định dạng: cột <code>mã điểm</code> + các cột số đo (x, y, z, d trên, d dưới, dài, rộng…). Chỉ xem trước, chưa lưu.</span>
       </div>
 
       <div className="overflow-x-auto rounded border border-line bg-panel">

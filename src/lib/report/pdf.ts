@@ -1,5 +1,6 @@
 import "server-only";
 import { existsSync } from "node:fs";
+import path from "node:path";
 import PDFDocument from "pdfkit";
 import type { ReportData } from "./data";
 
@@ -17,7 +18,9 @@ export function renderReportPdf(data: ReportData): Promise<Buffer> {
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
 
-    const fontPath = process.env.REPORT_FONT_PATH;
+    // MPL-licensed Geist is bundled in /public/fonts (supports Vietnamese diacritics).
+    const bundled = path.join(process.cwd(), "public/fonts/Geist-Regular.ttf");
+    const fontPath = process.env.REPORT_FONT_PATH || (existsSync(bundled) ? bundled : undefined);
     const hasVietnameseFont = !!fontPath && existsSync(fontPath);
     if (hasVietnameseFont) doc.registerFont("Body", fontPath!).font("Body");
     else doc.font("Helvetica");
@@ -37,7 +40,6 @@ export function renderReportPdf(data: ReportData): Promise<Buffer> {
       line(`Nhà thầu quan trắc: ${data.project.client ?? "—"}`, 10);
     }
     line(`Kỳ báo cáo: ${data.period.from ?? "—"} → ${data.period.to ?? "—"}`, 10);
-    if (!hasVietnameseFont) line("[CẢNH BÁO] Chưa cấu hình REPORT_FONT_PATH: dấu tiếng Việt có thể bị mất.", 8);
     doc.moveDown();
 
     for (const section of data.sections) {

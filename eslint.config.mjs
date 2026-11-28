@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored MapLibre worker (minified third-party asset).
+    "public/**/*.mjs",
   ]),
 ]);
 

@@ -1,8 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import type { MonitorPoint, MonitorSummary, SummaryThreshold } from "@/lib/monitor/summary";
+import type { CycleOption, MonitorPoint, MonitorSummary, SummaryThreshold } from "@/lib/monitor/summary";
 
 const COLOR: Record<number, string> = { 0: "#22c55e", 1: "#eab308", 2: "#f97316", 3: "#ef4444" };
 
@@ -15,20 +16,34 @@ function popupHtml(point: MonitorPoint): string {
     <ul style="padding-left:16px;margin:6px 0">${values || "<li>Chưa có giá trị tính</li>"}</ul></div>`;
 }
 
-export default function MonitorDashboard({ summary }: { summary: MonitorSummary }) {
+export default function MonitorDashboard({
+  summary, cycles = [], toDate, projectId,
+}: {
+  summary: MonitorSummary;
+  cycles?: CycleOption[];
+  toDate?: string;
+  projectId?: string;
+}) {
+  const router = useRouter();
   const mapNode = useRef<HTMLDivElement | null>(null);
   const chartNode = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const chartRef = useRef<{ setOption: (o: unknown) => void; resize: () => void; dispose: () => void } | null>(null);
-  const [selected, setSelected] = useState<MonitorPoint | undefined>(summary.points[0]);
+  // Default to a point that actually has a time series; otherwise the chart is blank.
+  const [selected, setSelected] = useState<MonitorPoint | undefined>(
+    () => summary.points.find((p) => (summary.series[p.id]?.length ?? 0) > 0 && p.values.length > 0) ?? summary.points[0],
+  );
   const [basemap, setBasemap] = useState<"satellite" | "street">("satellite");
 
   useEffect(() => {
     if (!mapNode.current || !summary.points.some((p) => p.lat !== undefined && p.lon !== undefined)) return;
     let cancelled = false;
     let map: MapLibreMap | undefined;
-    import("maplibre-gl").then(({ Map: MapCtor, Popup, NavigationControl }) => {
+    import("maplibre-gl").then(({ Map: MapCtor, Popup, NavigationControl, setWorkerUrl }) => {
       if (cancelled || !mapNode.current) return;
+      // Next/Turbopack rewrites `import.meta.url` in the library, so its default worker URL 404s.
+      // Use the worker copied into /public so the map loads without console errors.
+      setWorkerUrl("/maplibre-gl-worker.mjs");
       const first = summary.points.find((p) => p.lat !== undefined && p.lon !== undefined)!;
       const center: [number, number] = [first.lon as number, first.lat as number];
       const style = {
@@ -84,7 +99,7 @@ export default function MonitorDashboard({ summary }: { summary: MonitorSummary 
           if (point) setSelected(point);
         });
       });
-    });
+    }).catch(() => undefined);
     return () => { cancelled = true; map?.remove(); mapRef.current = null; };
   }, [summary.points]);
 
@@ -108,7 +123,7 @@ export default function MonitorDashboard({ summary }: { summary: MonitorSummary 
       const chart = echarts.init(chartNode.current);
       chartRef.current = chart;
       const rows = summary.series[selected.id] ?? [];
-      const quantity = selected.values[0]?.quantity ?? rows[0]?.quantity ?? "value";
+      const quantity = rows[0]?.quantity ?? selected.values[0]?.quantity ?? "value";
       const points = rows.filter((r) => r.quantity === quantity)
         .map((r) => [r.date, r.value] as [string, number]);
       const match = summary.thresholds.find((t: SummaryThreshold) =>
@@ -118,6 +133,9 @@ export default function MonitorDashboard({ summary }: { summary: MonitorSummary 
         .filter(Boolean);
       chart.setOption({
         backgroundColor: "transparent",
+        ...(points.length === 0
+          ? { title: { text: "Chưa có số đo cho điểm này", left: "center", top: "middle", textStyle: { color: "#94a3b8", fontSize: 13 } } }
+          : {}),
         tooltip: { trigger: "axis" },
         grid: { left: 55, right: 20, top: 30, bottom: 40 },
         xAxis: { type: "category", data: points.map((p) => p[0]) },
@@ -128,18 +146,35 @@ export default function MonitorDashboard({ summary }: { summary: MonitorSummary 
           markLine: lineData.length ? { data: lineData, label: { formatter: "{b}" } } : undefined,
         }],
       });
-    });
+    }).catch(() => undefined);
     return () => { cancelled = true; chartRef.current?.dispose(); chartRef.current = null; };
   }, [selected, summary.series, summary.thresholds]);
 
+  const periodUrl = (date?: string) => {
+    const q = new URLSearchParams();
+    if (projectId) q.set("projectId", projectId);
+    if (date) q.set("toDate", date);
+    return `/dashboard?${q.toString()}`;
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="rounded bg-panel2 px-3 py-2">Tổng điểm: <b>{summary.counts.total}</b></span>
         <span className="rounded bg-panel2 px-3 py-2" style={{ color: COLOR[1] }}>Cấp 1: {summary.counts.level1}</span>
         <span className="rounded bg-panel2 px-3 py-2" style={{ color: COLOR[2] }}>Cấp 2: {summary.counts.level2}</span>
         <span className="rounded bg-panel2 px-3 py-2" style={{ color: COLOR[3] }}>Cấp 3: {summary.counts.level3}</span>
         <span className="rounded bg-panel2 px-3 py-2">Chu kỳ mới nhất: {summary.latestCycle ?? "—"}</span>
+        <label className="ml-auto text-xs text-muted">Lũy kế đến kỳ
+          <select className="input ml-2 w-48" value={toDate ?? ""} onChange={(e) => router.push(periodUrl(e.target.value || undefined))}>
+            <option value="">Tất cả chu kỳ</option>
+            {cycles.map((c) => (
+              <option key={`${c.surveyedAt}-${c.typeCode}`} value={c.surveyedAt}>
+                {c.surveyedAt}{c.cycleNo ? ` · CK${c.cycleNo}` : ""} · {c.typeCode}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div>

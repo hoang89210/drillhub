@@ -34,8 +34,27 @@ interface ThresholdSummaryRow extends QueryResultRow {
   level1: string | null; level2: string | null; level3: string | null;
 }
 
+export interface CycleOption { surveyedAt: string; cycleNo: number | null; label: string | null; typeCode: string }
+
+/** Survey cycles available for the dashboard period filter (newest first). */
+export async function listSurveyCycles(projectId: string): Promise<CycleOption[]> {
+  if (dataSource() !== "postgres" || !process.env.DATABASE_URL) return [];
+  const q = await getPool().query<{
+    surveyed_at: Date; cycle_no: number | null; label: string | null; type_code: string;
+  }>(
+    `select distinct on (surveyed_at) surveyed_at,cycle_no,label,type_code
+     from monitor.survey_cycle where project_id=$1 order by surveyed_at desc,type_code`, [projectId],
+  );
+  return q.rows.map((r) => ({
+    surveyedAt: new Date(r.surveyed_at).toISOString().slice(0, 10),
+    cycleNo: r.cycle_no, label: r.label, typeCode: r.type_code,
+  }));
+}
+
+export interface SummaryFilter { cycleNo?: number; toDate?: string }
+
 /** Dashboard payload: positions, latest values, alert levels and time series for each point. */
-export async function getMonitorSummary(projectId: string): Promise<MonitorSummary> {
+export async function getMonitorSummary(projectId: string, filter: SummaryFilter = {}): Promise<MonitorSummary> {
   const empty: MonitorSummary = {
     points: [], series: {}, thresholds: [],
     counts: { total: 0, level1: 0, level2: 0, level3: 0, openAlerts: 0 },
@@ -50,7 +69,10 @@ export async function getMonitorSummary(projectId: string): Promise<MonitorSumma
     pool.query<DerivedRow>(
       `select d.instrument_id,d.quantity,d.value,d.unit,d.cycle_id,c.surveyed_at
        from monitor.derived d join monitor.survey_cycle c on c.id=d.cycle_id
-       where c.project_id=$1 and d.value is not null order by c.surveyed_at asc`, [projectId],
+       where c.project_id=$1 and d.value is not null
+          and ($2::int is null or c.cycle_no <= $2)
+          and ($3::date is null or c.surveyed_at <= $3::date)
+        order by c.surveyed_at asc`, [projectId, filter.cycleNo ?? null, filter.toDate ?? null],
     ),
     pool.query<AlertRow>(
       `select instrument_id,level from monitor.alert_event where project_id=$1 and status <> 'resolved'`, [projectId],
