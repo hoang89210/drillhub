@@ -22,7 +22,7 @@ export interface IssuedReport {
   sizeBytes: number;
   sha256: string;
   recipients: string[];
-  mode: "draft" | "resend";
+  mode: "dryrun" | "resend";
 }
 
 /** Assemble report data from the same source as the dashboard + signed parties. */

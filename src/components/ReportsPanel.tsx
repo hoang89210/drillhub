@@ -19,7 +19,18 @@ export default function ReportsPanel({ projectId, canManage }: { projectId: stri
     setReports(d.reports ?? []);
   }, [projectId]);
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    if (!projectId) {
+      queueMicrotask(() => setReports([]));
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/monitor/reports?projectId=${projectId}`)
+      .then((r) => r.json())
+      .then((d) => { if (!cancelled) setReports(d.reports ?? []); })
+      .catch(() => { if (!cancelled) setReports([]); });
+    return () => { cancelled = true; };
+  }, [projectId]);
 
   const issue = async () => {
     const r = await fetch("/api/monitor/reports", {

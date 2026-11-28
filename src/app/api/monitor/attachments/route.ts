@@ -28,17 +28,17 @@ export const POST = safe(async (req: Request) => {
   const bytes = Buffer.from(await file.arrayBuffer());
   const sha = createHash("sha256").update(bytes).digest("hex");
   const kind = ["crack", "site", "other"].includes(String(form.get("kind"))) ? String(form.get("kind")) : "crack";
+  // Deterministic id from project+instrument+cycle+content so re-upload is idempotent.
+  // ON CONFLICT (id) — unique (project,instrument,cycle,sha) does not match when cycle_id is NULL.
+  const h = createHash("sha1").update(`${projectId}:${instrumentId ?? ""}:${cycleId ?? ""}:${sha}`).digest("hex").slice(0, 32);
+  const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
   const q = await getPool().query(
     `insert into monitor.attachment
       (id,project_id,instrument_id,cycle_id,kind,filename,content_type,size_bytes,sha256,content,note,created_by)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-     on conflict (project_id,instrument_id,cycle_id,sha256) do update set note = excluded.note
+     on conflict (id) do update set note = excluded.note, created_by = excluded.created_by
      returning id`,
-    [(() => {
-      const h = createHash("sha1").update(`${projectId}:${sha}`).digest("hex").slice(0, 32);
-      return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
-    })(), projectId,
-      instrumentId, cycleId, kind, file.name, file.type || null, bytes.byteLength, sha, bytes,
+    [id, projectId, instrumentId, cycleId, kind, file.name, file.type || null, bytes.byteLength, sha, bytes,
       form.get("note") ? String(form.get("note")) : null, s.sub],
   );
   return NextResponse.json({ ok: true, id: q.rows[0]?.id, sha256: sha, sizeBytes: bytes.byteLength });
