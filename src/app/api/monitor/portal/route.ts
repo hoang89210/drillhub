@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/server";
-import { jsonError, safe } from "@/lib/http";
+import { safe } from "@/lib/http";
 import { dataSource, getPool } from "@/lib/data";
 import { accessibleProjectIds } from "@/lib/auth/projectAccess";
 

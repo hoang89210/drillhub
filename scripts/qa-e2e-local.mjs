@@ -237,6 +237,61 @@ if (!pilot) {
 
   await pool2.end();
 
+  // ---- M3 batch 1: real users + project scope + portal ----
+  const OTHER = "22222222-2222-4222-8222-222222222222";
+  const portalPage = await fetch(`${BASE}/portal`, { headers: { cookie }, redirect: "manual" });
+  check("M3-01 portal page renders", portalPage.status === 200, `status=${portalPage.status}`);
+  const accessPage = await fetch(`${BASE}/access`, { headers: { cookie }, redirect: "manual" });
+  check("M3-02 access page renders", accessPage.status === 200, `status=${accessPage.status}`);
+
+  const userEmail = `tvgs.e2e.${Date.now()}@example.com`;
+  const userPass = "E2E-pass-2026";
+  const createUser = await fetch(`${BASE}/api/monitor/users`, {
+    method: "POST", headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({ email: userEmail, password: userPass, displayName: "TVGS E2E", role: "viewer" }),
+  });
+  const createUserBody = await createUser.json().catch(() => ({}));
+  check("M3-03 create real user", createUser.ok && createUserBody.email === userEmail,
+    `status=${createUser.status} email=${createUserBody.email}`);
+
+  const grant = await fetch(`${BASE}/api/monitor/members`, {
+    method: "POST", headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({ projectId: PROJECT, email: userEmail, role: "pm_supervision" }),
+  });
+  check("M3-04 grant project member", grant.ok, `status=${grant.status}`);
+
+  const members = await fetch(`${BASE}/api/monitor/members?projectId=${PROJECT}`, { headers: { cookie } });
+  const membersBody = await members.json().catch(() => ({}));
+  check("M3-05 list members", members.ok && (membersBody.members ?? []).some((m) => m.user_email === userEmail),
+    `status=${members.status} n=${membersBody.members?.length ?? 0}`);
+
+  const realLogin = await fetch(`${BASE}/api/auth/login`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: userEmail, password: userPass }),
+  });
+  const realCookie = await cookieFrom(realLogin);
+  check("M3-06 login real app_user", realLogin.ok, `status=${realLogin.status}`);
+
+  const portal = await fetch(`${BASE}/api/monitor/portal`, { headers: { cookie: realCookie } });
+  const portalBody = await portal.json().catch(() => ({}));
+  const portalIds = (portalBody.projects ?? []).map((p) => p.id);
+  check("M3-07 portal only assigned project", portal.ok && portalIds.includes(PROJECT) && !portalIds.includes(OTHER),
+    `status=${portal.status} ids=${portalIds.join(",")}`);
+
+  const okSummary = await fetch(`${BASE}/api/monitor/summary?projectId=${PROJECT}`, { headers: { cookie: realCookie } });
+  check("M3-08 summary allowed project", okSummary.ok, `status=${okSummary.status}`);
+  const badSummary = await fetch(`${BASE}/api/monitor/summary?projectId=${OTHER}`, { headers: { cookie: realCookie } });
+  check("M3-09 summary forbidden other project", badSummary.status === 403, `status=${badSummary.status}`);
+  const badReport = await fetch(`${BASE}/api/monitor/report?projectId=${OTHER}`, { headers: { cookie: realCookie } });
+  check("M3-10 report forbidden other project", badReport.status === 403, `status=${badReport.status}`);
+
+  // viewer cannot create users
+  const viewerCreate = await fetch(`${BASE}/api/monitor/users`, {
+    method: "POST", headers: { cookie: realCookie, "content-type": "application/json" },
+    body: JSON.stringify({ email: "x@y.z", password: "12345678", role: "viewer" }),
+  });
+  check("M3-11 viewer cannot create users", viewerCreate.status === 403, `status=${viewerCreate.status}`);
+
   const bad = await fetch(`${BASE}/api/monitor/import`, {
     method: "POST", headers: { cookie, "content-type": "application/json" }, body: "{}",
   });

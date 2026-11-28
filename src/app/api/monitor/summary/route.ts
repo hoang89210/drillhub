@@ -3,7 +3,7 @@ import { requirePermission } from "@/lib/auth/server";
 import { jsonError, safe } from "@/lib/http";
 import { dataSource, getPool } from "@/lib/data";
 import { getMonitorSummary } from "@/lib/monitor/summary";
-import { accessibleProjectIds, requireProjectAccess } from "@/lib/auth/projectAccess";
+import { requireProjectAccess } from "@/lib/auth/projectAccess";
 
 export const dynamic = "force-dynamic";
 
