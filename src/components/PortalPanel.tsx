@@ -2,17 +2,24 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import ReportsPanel from "./ReportsPanel";
 
 interface Project { id: string; code: string; name: string; client_name: string | null; owner_name: string | null }
 
 export default function PortalPanel() {
   const [projects, setProjects] = useState<Project[]>([]);
+  const [selected, setSelected] = useState("");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     fetch("/api/monitor/portal")
       .then((r) => r.json())
-      .then((d) => { setProjects(d.projects ?? []); if (d.note) setMessage(d.note); })
+      .then((d) => {
+        const list = (d.projects ?? []) as Project[];
+        setProjects(list);
+        if (list[0]) setSelected(list[0].id);
+        if (d.note) setMessage(d.note);
+      })
       .catch(() => setMessage("Không tải được dự án."));
   }, []);
 
@@ -33,6 +40,7 @@ export default function PortalPanel() {
           ))}
         </div>
         {message && <p className="mt-2 text-sm text-muted">{message}</p>}
+        {selected && <ReportsPanel projectId={selected} canManage={false} />}
       </div>
     </div>
   );

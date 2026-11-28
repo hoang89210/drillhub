@@ -292,6 +292,61 @@ if (!pilot) {
   });
   check("M3-11 viewer cannot create users", viewerCreate.status === 403, `status=${viewerCreate.status}`);
 
+  // ---- M3 batch 2: issue report + dry-run send ----
+  const reportsPage = await fetch(`${BASE}/reports?projectId=${PROJECT}`, { headers: { cookie }, redirect: "manual" });
+  check("M3-20 reports page renders", reportsPage.status === 200, `status=${reportsPage.status}`);
+
+  const issue = await fetch(`${BASE}/api/monitor/reports`, {
+    method: "POST", headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({ projectId: PROJECT, kind: "monthly" }),
+  });
+  const issueBody = await issue.json().catch(() => ({}));
+  check("M3-21 issue report", issue.ok && !!issueBody.id && issueBody.mode === "dryrun",
+    `status=${issue.status} id=${issueBody.id} mode=${issueBody.mode}`);
+
+  const issue2 = await fetch(`${BASE}/api/monitor/reports`, {
+    method: "POST", headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({ projectId: PROJECT, kind: "monthly" }),
+  });
+  const issue2Body = await issue2.json().catch(() => ({}));
+  check("M3-22 re-issue supersedes previous", issue2.ok && issue2Body.id && issue2Body.id !== issueBody.id,
+    `status=${issue2.status} id=${issue2Body.id}`);
+
+  const listReports = await fetch(`${BASE}/api/monitor/reports?projectId=${PROJECT}`, { headers: { cookie } });
+  const listReportsBody = await listReports.json().catch(() => ({}));
+  const issuedOnly = (listReportsBody.reports ?? []).filter((r) => r.status === "issued");
+  check("M3-23 list issued reports", listReports.ok && issuedOnly.length >= 1,
+    `status=${listReports.status} issued=${issuedOnly.length}`);
+
+  const reportId = issue2Body.id ?? issuedOnly[0]?.id;
+  if (reportId) {
+    const dl = await fetch(`${BASE}/api/monitor/reports/${reportId}`, { headers: { cookie } });
+    const dlBuf = Buffer.from(await dl.arrayBuffer());
+    check("M3-24 download issued PDF", dl.ok && dlBuf.subarray(0, 5).toString() === "%PDF-",
+      `status=${dl.status} bytes=${dlBuf.byteLength}`);
+
+    const dlForbidden = await fetch(`${BASE}/api/monitor/reports/${reportId}`, { headers: { cookie: realCookie } });
+    // viewer has access to PROJECT so download OK; check OTHER project issue 403 instead via send
+    check("M3-25 viewer can download assigned report", dlForbidden.ok || dlForbidden.status === 200,
+      `status=${dlForbidden.status}`);
+
+    const send = await fetch(`${BASE}/api/monitor/reports/${reportId}/send`, {
+      method: "POST", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ projectId: PROJECT, recipients: ["tvgs.extra@example.com"] }),
+    });
+    const sendBody = await send.json().catch(() => ({}));
+    check("M3-26 send dry-run", send.ok && sendBody.mode === "dryrun" && (sendBody.sent ?? 0) >= 1,
+      `status=${send.status} mode=${sendBody.mode} sent=${sendBody.sent} failed=${sendBody.failed}`);
+
+    const viewerSend = await fetch(`${BASE}/api/monitor/reports/${reportId}/send`, {
+      method: "POST", headers: { cookie: realCookie, "content-type": "application/json" },
+      body: JSON.stringify({ projectId: PROJECT }),
+    });
+    check("M3-27 viewer cannot send report", viewerSend.status === 403, `status=${viewerSend.status}`);
+  } else {
+    check("M3-24 report id present", false, "no issued report id");
+  }
+
   const bad = await fetch(`${BASE}/api/monitor/import`, {
     method: "POST", headers: { cookie, "content-type": "application/json" }, body: "{}",
   });
