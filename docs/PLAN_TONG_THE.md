@@ -291,7 +291,7 @@ Form (M2) ───────────────────────�
 | **M0** | Dọn nền | 1–2 ngày | `m0` | **PR #5 đang mở**, chờ duyệt |
 | **M1** | MVP quan trắc cho TGKT Miền Bắc | 4 tuần | `m1` | Chưa bắt đầu |
 | M2 | Nhập hiện trường, ảnh, nhiều dự án, profile inclinometer, file máy đo | 3–4 tuần | `m2` | Batch 1+2 xong (QA local pass); tag `m2` chưa |
-| M3 | Cổng cho TVGS/CĐT, phân quyền theo dự án, email thật | khoảng 3 tuần | `m3` | Batch 1 xong (QA local); email thật vẫn tắt / chưa domain |
+| M3 | Cổng cho TVGS/CĐT, phân quyền theo dự án, email thật | khoảng 3 tuần | `m3` | Batch 1 xong (QA local); batch 2 DEV (phát hành + gửi, dry-run); tag `m3` chưa |
 | M4 | Thiết bị tự động | chưa ước lượng | `m4` | Chỉ khi khách có thiết bị |
 
 ### M0, Dọn nền (1–2 ngày)
@@ -552,4 +552,5 @@ Sau mỗi việc: cập nhật mục 8 (nhật ký) của file này.
 | 27/11 (M2 batch 2 — QA) | Test xong: tsc/lint/build PASS; 0007 → 27 bảng; golden 31/31; E2E local **23/23** (ảnh, INC scale/no-scale, equipment, leveling, CSV). Fix lint import + setState-in-effect. Merge `main` sau QA. Không deploy. |
 | 28/11 (M3 batch 1 — DEV) | Migration 0008 (`monitor.project_member`); login ưu tiên `drill.app_user` (scrypt), API users/members, scope dự án theo session (viewer chỉ dự án được gán) trên summary/report/instruments; cổng `/portal`, quản lý `/access`. **Chưa test** — chờ đổi model QA. Email thật vẫn tắt. |
 | 28/11 (M3 batch 1 — QA) | tsc/lint/build PASS; 0008 → 28 bảng; E2E local **34/34** (user thật, portal scope, 403 cross-project). Filter projects API theo membership. Merge `main`. Không deploy; email thật vẫn tắt. |
+| 28/11 (M3 batch 2 — DEV) | Phát hành báo cáo (`report_export` issued/superseded, bytes + sha256 + chữ ký 3 bên), API list/download/send, gửi email qua Resend **mặc định dry-run** + `notification_log`, UI `/reports` và widget trong `/portal`. **Chưa test** — chờ model QA. |
 | 27/11 (lead duyệt) | Anh Hoàng duyệt merge stack M1 (T1–T9 + QA) vào `main` bằng merge commit. **Chưa deploy**: chưa áp migration production, chưa deploy Vercel; DIRECT_URL / VERCEL_TOKEN chưa được set trong shell. |
