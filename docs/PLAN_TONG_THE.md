@@ -1,6 +1,6 @@
 # DrillHub Quan trắc — Kế hoạch tổng thể
 
-> **Nguồn sự thật duy nhất** của dự án (thay `plan.md`, nay chỉ còn là con trỏ). Phiên bản 27/11/2026, cập nhật lần cuối 17:45 ICT (Asia/Bangkok).
+> **Nguồn sự thật duy nhất** của dự án (thay `plan.md`, nay chỉ còn là con trỏ). Phiên bản 27/11/2026, cập nhật lần cuối 29/11/2026 ICT (Asia/Bangkok).
 > Viết bằng tiếng Việt để anh Hoàng đọc và tải về; đủ chi tiết để một agent code bên ngoài (Opencode) nhận việc mà **không cần ngữ cảnh chat**.
 > Tài liệu liên quan: [`PHAN_TICH_DU_LIEU.md`](PHAN_TICH_DU_LIEU.md) (đọc từng sheet Excel, data model chi tiết, đối chiếu migration 0006), [`NHAT_KY.md`](NHAT_KY.md) (nhật ký đóng băng 27/11 16:57), [`ENV.md`](ENV.md), [`DECISIONS.md`](DECISIONS.md).
 > Quy tắc cứng: **merge vào `main` và mọi thay đổi production cần anh Hoàng duyệt**; file khách (Excel/PDF) **không bao giờ vào Git**; không đụng bảng `amc_*`.
@@ -10,7 +10,7 @@
 2. Danh sách chức năng theo module
 3. Kiến trúc, stack và data model
 4. Các phase: M0, M1 (4 tuần), M2, M3, M4
-5. Mô hình vận hành của team (Dev, Test, Ops, Lead)
+5. Mô hình vận hành của team (quy trình theo đợt; Dev, Test, Ops, Lead)
 6. Hướng dẫn cho agent code (Opencode)
 7. Rủi ro và câu hỏi mở
 8. Hiện trạng và nhật ký thay đổi
@@ -346,7 +346,7 @@ Quyết định 28/11/2026: **chưa làm**. Không bịa giao thức/thiết b�
 4. **Payload mẫu**: 1 bản tin JSON/CSV thật (số có thể thay bằng số mô phỏng), đơn vị, timestamp, mã điểm.
 5. **Tần suất & số lượng điểm**, có cần lưu số đọc thô riêng không.
 
-Khi có specs: Dev theo nhịp `feat/m4-…` → migration (schema `monitor`, không đụng `amc_*`/bảng `drill` business) → API ingest có xác thực + idempotency → UI giám sát trạng thái thiết bị → QA local → merge. Không deploy khi chưa có duyệt của lead.
+Khi có specs: làm theo quy trình đợt (mục 5.1). Dev từng việc trên `feat/m4-…`, mở PR vào `release/m4` (không vào `main`); migration (schema `monitor`, không đụng `amc_*`/bảng `drill` business) → API ingest có xác thực + idempotency → UI giám sát trạng thái thiết bị. Nga test local từng PR; hết đợt chạy regression trên preview. Lead trình anh Hoàng duyệt **một lần** merge vào `main`, rồi Sa mới deploy production, chạy migration và smoke test.
 ### Việc cố ý không làm trong M0–M1
 - Không phát triển thêm module khoan; không áp migration 0005.
 - Không force-push để xóa hash mật khẩu cũ trong lịch sử, trừ khi anh Hoàng quyết.
@@ -360,49 +360,68 @@ Khi có specs: Dev theo nhịp `feat/m4-…` → migration (schema `monitor`, kh
 
 ## 5. Mô hình vận hành của team
 
-Đội: **Hoàng** (lead, duyệt merge), **Thọ** (Dev), **Nga** (Test/QA), **Sa** (Ops: Supabase, Vercel, env). Lead điều phối và báo cáo.
+Đội: **Hoàng** (lead, duyệt merge vào `main`), **Thọ** (Dev), **Nga** (Test/QA), **Sa** (Ops: Supabase, Vercel, env). Lead điều phối và báo cáo.
 
-### 5.1 Dev (Thọ, hoặc agent Opencode)
-- Mỗi việc một nhánh `feat/<mã>-<mô tả>` hoặc `fix/…`, từ `main` (hoặc từ `feat/m0-monitor-foundation` khi M0 chưa merge). **Không push vào `main`.** Mở PR cho mọi thay đổi; bot được phép push nhánh và mở PR mà không cần hỏi.
+Quy tắc cứng không đổi: **merge vào `main` cần anh Hoàng duyệt**; **xóa dữ liệu trên production cần anh Hoàng duyệt rõ ràng** (lead chuyển nguyên văn lệnh cho Sa, không suy diễn phạm vi); **không commit file khách (Excel/PDF)**; **không đụng bảng `amc_*`**.
+
+### 5.1 Quy trình theo đợt (áp dụng từ 29/11/2026)
+
+Không còn vòng **Dev → Test → Deploy** sau mỗi phase. Deploy sau từng phase gần như không thêm thông tin (Nga đã test được trên máy) nhưng tốn token vì Sa phải đi một vòng build, kiểm tra và báo cáo. Từ 29/11/2026, team làm theo **đợt**:
+
+1. **Gộp 2–3 phase thành một đợt.** Thọ code từng phase trên nhánh feature riêng (`feat/…` hoặc `fix/…`) và mở PR vào nhánh tích hợp `release/<milestone>` (ví dụ `release/m1`), **chưa vào `main`**.
+2. **Nga test trên máy** ngay khi mỗi PR vào được nhánh release: unit test, typecheck, chạy app với DB test. Lỗi trả **thẳng về Thọ**, không đi vòng qua Sa.
+3. **Hết đợt**, Nga chạy một vòng regression đầy đủ trên bản **Vercel preview của nhánh release**. Bản này tự build khi push, không cần Sa. (Nếu Deployment Protection chặn preview thì Sa mới cấp bypass tạm, thu hồi khi xong đợt.)
+4. Khi đã xanh hết, lead trình anh Hoàng duyệt **một lần** merge `release/<milestone>` vào `main`. Sau khi được duyệt, Sa làm **một** việc: deploy production, chạy migration (sau backup) và smoke test (`/api/health`, `/api/health/db`, đăng nhập).
+
+**Tiết kiệm token:**
+- Sa **chỉ** được gọi khi đụng env, migration hoặc lúc release. Không tham gia vòng test từng PR, không deploy sau mỗi phase.
+- Báo cáo của Thọ / Nga / Sa (và các bot) **ngắn gọn**: chỉ nêu kết quả và lỗi.
+- Báo cáo cho anh Hoàng khi **xong đợt** hoặc khi **bị chặn**, không báo mỗi giờ.
+
+### 5.2 Dev (Thọ, hoặc agent Opencode)
+- Mỗi việc một nhánh `feat/<mã>-<mô tả>` hoặc `fix/…`, cắt từ nhánh `release/<milestone>` đang mở (hoặc từ `main` nếu chưa có nhánh release của đợt). **Không push vào `main`.** Mở PR vào `release/<milestone>` cho mọi thay đổi code của đợt; bot được phép push nhánh và mở PR mà không cần hỏi.
+- PR vào `main` chỉ mở khi hết đợt, từ nhánh `release/<milestone>`, do lead trình anh Hoàng duyệt.
 - Trước mỗi push: `bash scripts/gate.sh` (tsc + lint + vitest + build) xanh.
 - Test: hàm tính viết thuần và có test đơn vị; importer có test theo từng hồ sơ sheet; test tích hợp trên Postgres 17 cục bộ cho migration và truy vấn.
-- Thay đổi schema: file migration đánh số mới, **additive + idempotent**, có test chạy hai lần. Migration không tự chạy trên production: Sa chạy sau khi lead duyệt.
+- Thay đổi schema: file migration đánh số mới, **additive + idempotent**, có test chạy hai lần. Migration không tự chạy trên production: Sa chạy sau khi anh Hoàng duyệt merge đợt vào `main`.
 - Không đưa số liệu thật vào test thường; test dùng workbook mô phỏng; test golden cần file thật chỉ chạy khi có `PILOT_XLSX_PATH`.
 
-### 5.2 Test (Nga)
+### 5.3 Test (Nga)
 - Mỗi phase có **test plan** bằng `docs/qa/TESTPLAN-<phase>.md` (phạm vi, ca kiểm thử, dữ liệu, tiêu chí qua/rớt) trước khi Dev kết thúc phase.
+- **Test local ngay khi PR vào release:** unit test, typecheck, chạy app với DB test. Bug trả thẳng về Thọ, không qua Sa.
 - **Golden-file:** so số tính bằng code với số của khách (Excel/báo cáo), dung sai ghi rõ:
   - INC-01 −94,29 mm tại −0,5 m (đợt đo chung 31/07/2026; chấp nhận khác dấu theo quy ước, đã ghi trong câu hỏi khách);
   - NT-5 ≈ 82,0 mm (dung sai 0,5 mm; Excel lệch khoảng 0,2 mm);
   - D9 (M9 trong Excel) lún lớn nhất −8,78 mm;
   - với mỗi công thức Excel trỏ nhầm tìm được: test xác nhận hệ thống ghi "Excel khác tính lại" và **không** lặp lại lỗi.
 - Ma trận kiểm thử import: file đúng, file lỗi ô ngày, số lặp, thiếu điểm, trùng batch, file > 4 MB, không phải .xlsx.
-- **E2E trên preview** (Vercel preview, cần bypass do Sa cấp): đăng nhập, import, dashboard, cảnh báo, xuất báo cáo. Dữ liệu test gắn tiền tố rõ (ví dụ `E2E-TEST-NGA`), xóa sau test **chỉ khi anh Hoàng duyệt** nếu trên production.
-- **Độ nghiêm trọng:** S1 sai số liệu hoặc mất dữ liệu hoặc lộ dữ liệu/bí mật (chặn merge); S2 sai chức năng chính hoặc sai báo cáo (chặn phát hành phase); S3 lỗi phụ có cách tránh; S4 giao diện/văn bản. Bug ghi đủ: bước tái hiện, kỳ vọng, thực tế, môi trường, commit.
+- **Regression hết đợt trên preview:** chạy trên Vercel preview của nhánh `release/<milestone>` (tự build khi push, không cần Sa): đăng nhập, import, dashboard, cảnh báo, xuất báo cáo. Dữ liệu test gắn tiền tố rõ (ví dụ `E2E-TEST-NGA`). Xóa dữ liệu test **chỉ khi anh Hoàng duyệt** nếu trên production.
+- **Độ nghiêm trọng:** S1 sai số liệu hoặc mất dữ liệu hoặc lộ dữ liệu/bí mật (chặn merge vào release/`main`); S2 sai chức năng chính hoặc sai báo cáo (chặn phát hành đợt, không deploy); S3 lỗi phụ có cách tránh; S4 giao diện/văn bản. Bug ghi đủ: bước tái hiện, kỳ vọng, thực tế, môi trường, commit.
 
-### 5.3 Ops (Sa)
-- **Môi trường:** local (Postgres 17 cục bộ hoặc `DATA_SOURCE=memory`), preview (mỗi PR), production (`drillhub-nu.vercel.app`, Vercel `drillhub`). Production và preview đang **dùng chung** database Supabase: cẩn thận khi áp migration.
-- **Migration:** chỉ chạy sau khi lead duyệt; trước đó kiểm tra trên Postgres cục bộ (`bash scripts/test-migrations.sh`); chạy bằng `DIRECT_URL` (session pooler :5432).
+### 5.4 Ops (Sa)
+- **Phạm vi:** chỉ tham gia khi đụng **env**, **migration**, hoặc **lúc release** (một lần deploy production + smoke test sau khi anh Hoàng duyệt merge đợt). Không tham gia test từng PR và không deploy sau mỗi phase.
+- **Môi trường:** local (Postgres 17 cục bộ hoặc `DATA_SOURCE=memory`), preview (tự build khi push nhánh/PR, gồm nhánh `release/<milestone>`), production (`drillhub-nu.vercel.app`, Vercel `drillhub`). Production và preview đang **dùng chung** database Supabase: cẩn thận khi áp migration.
+- **Migration:** chỉ chạy sau khi anh Hoàng duyệt merge đợt vào `main`; trước đó kiểm tra trên Postgres cục bộ (`bash scripts/test-migrations.sh`); chạy bằng `DIRECT_URL` (session pooler :5432).
 - **Backup trước mọi thao tác phá hủy** (drop, delete, truncate, đổi cột): `pg_dump` schema liên quan, kiểm tra khôi phục thử vào schema tạm, ghi sha256; file ở `/workspace/shared/drillhub/backup/`, quyền 600, **ngoài Git**.
 - **Xóa dữ liệu trên production cần anh Hoàng duyệt rõ ràng**, lead chuyển nguyên văn lệnh cho Sa; không suy diễn phạm vi.
-- **Vercel preview bypass:** cấp khi Nga cần E2E, ghi biến vào `/workspace/secrets/` (không vào Git), **thu hồi khi xong**; kiểm tra danh sách bypass sau mỗi đợt (hiện `drillhub` có 0 bypass).
+- **Vercel preview bypass:** mặc định không cần (preview tự build). Chỉ cấp khi Deployment Protection chặn Nga chạy regression hết đợt; ghi biến vào `/workspace/secrets/` (không vào Git), **thu hồi khi xong đợt**; kiểm tra danh sách bypass sau mỗi đợt (hiện `drillhub` có 0 bypass).
 - **Secrets:** chỉ trong Vercel env và `/workspace/secrets/`; Git chỉ có tên biến (`.env.example`). Mật khẩu demo không nằm trong repo.
-- **Giám sát:** `/api/health` (public, không mở DB), `/api/health/db` (public chỉ `{ok}`; chi tiết cần Bearer `CRON_SECRET`); kiểm tra sau mỗi deploy production.
-- **Production hiện tại:** `POST /api/auth/login` trả 503 `DB_NOT_READY` cho đến khi M0 lên.
+- **Giám sát:** `/api/health` (public, không mở DB), `/api/health/db` (public chỉ `{ok}`; chi tiết cần Bearer `CRON_SECRET`); kiểm tra sau mỗi deploy production (một lần mỗi đợt).
 
-### 5.4 Lead
-- Báo cáo tiến độ **mỗi giờ** khi team đang làm (routine); tạm dừng khi team nghỉ để đỡ tốn token.
-- **Duyệt merge vào `main`** (anh Hoàng). PR docs cũng cần duyệt.
-- Quyết định cấu hình test/preview; chốt ngưỡng và câu hỏi khách.
+### 5.5 Lead
+- Báo cáo tiến độ khi **xong đợt** hoặc khi team **bị chặn**; không báo mỗi giờ.
+- **Duyệt merge vào `main`** (anh Hoàng): **một lần mỗi đợt**, sau khi Nga regression preview xanh. PR docs cũng cần duyệt.
+- Quyết định cấu hình test/preview; chốt ngưỡng và câu hỏi khách; quyết định gom những phase nào vào một đợt.
 - Quản lý quyền: không để file khách vào Git; xác nhận phạm vi mọi thao tác phá hủy.
 
-### 5.5 Definition of Done
-Một việc xong khi: (1) code + test + migration (nếu có) trong PR, `gate.sh` xanh; (2) có test cho hành vi mới, golden test nếu đụng công thức; (3) Nga duyệt theo test plan, không còn S1/S2 của phạm vi đó; (4) cập nhật tài liệu liên quan (`PLAN_TONG_THE.md`, `ENV.md`, `DECISIONS.md`); (5) không secret, không file khách trong diff; (6) lead/anh Hoàng duyệt merge; (7) nếu có thay đổi DB/production: Sa đã backup, áp, kiểm tra health.
+### 5.6 Definition of Done
+- Một **phase / PR** trong đợt xong khi: (1) code + test + migration (nếu có) trong PR vào `release/<milestone>`, `gate.sh` xanh; (2) có test cho hành vi mới, golden test nếu đụng công thức; (3) Nga đã test local theo test plan, không còn S1/S2 của phạm vi đó; (4) cập nhật tài liệu liên quan (`PLAN_TONG_THE.md`, `ENV.md`, `DECISIONS.md`); (5) không secret, không file khách trong diff.
+- Một **đợt** xong khi thêm: (6) Nga đã regression đầy đủ trên preview của nhánh release, không còn S1/S2 của đợt; (7) lead/anh Hoàng duyệt merge `release/<milestone>` vào `main`; (8) nếu có thay đổi DB/production: Sa đã backup, áp migration, deploy và smoke test.
 
-### 5.6 Git flow và tag
-- `main` luôn triển khai được; chỉ merge qua PR được duyệt (merge commit, không force-push).
-- Nhánh: `feat/…`, `fix/…`, `docs/…`, `ops/…`. Tên commit ngắn, tiếng Anh hoặc Việt đều được, kèm mã F-xx nếu có.
-- Tag có chú thích mỗi hết phase: `m0`, `m1`… (các tag cũ `phase-0` … `phase-1.5` giữ nguyên).
+### 5.7 Git flow và tag
+- `main` luôn triển khai được; chỉ merge qua PR được anh Hoàng duyệt (merge commit, không force-push). Merge vào `main` theo đợt, từ nhánh `release/<milestone>`.
+- Nhánh việc: `feat/…`, `fix/…`, `docs/…`, `ops/…`. Nhánh tích hợp: `release/<milestone>` (ví dụ `release/m1`) gom 2–3 phase của một đợt. Không push thẳng lên `main`. Tên commit ngắn, tiếng Anh hoặc Việt đều được, kèm mã F-xx nếu có.
+- Tag có chú thích mỗi hết milestone đã phát hành: `m0`, `m1`… (các tag cũ `phase-0` … `phase-1.5` giữ nguyên).
 - Danh tính commit: `Trần Trọng Hoang - Steve Chen <103835762+hoang89210@users.noreply.github.com>` (cấu hình trên máy bot).
 
 ---
@@ -420,10 +439,10 @@ git fetch --all --prune
 gh pr list --state all          # xem PR #4 (docs), PR #5 (M0)
 git checkout docs/plan-quan-trac-tgktmb      # đọc tài liệu kế hoạch (nhánh của PR #4)
 ```
-**Chọn nhánh nền để code:**
-- Nếu PR #5 đã merge: `git checkout main && git pull && git checkout -b feat/<mã>-<mô tả>`.
-- Nếu chưa: `git checkout feat/m0-monitor-foundation && git pull && git checkout -b feat/<mã>-<mô tả>` và mở PR vào nhánh `feat/m0-monitor-foundation` (hoặc vào `main` khi PR #5 đã merge).
-- **Không push vào `main`.** Chỉ push nhánh của bạn và mở PR; anh Hoàng duyệt merge.
+**Chọn nhánh nền để code** (quy trình đợt, mục 5.1):
+- Cắt từ nhánh `release/<milestone>` đang mở của đợt (ví dụ `release/m1`); nếu chưa có thì cắt từ `main` (sau `git pull`) và nhờ lead tạo `release/<milestone>` nếu đây là đầu đợt.
+- Mở PR vào `release/<milestone>`, **không** vào `main`.
+- **Không push vào `main`.** Chỉ push nhánh của bạn và mở PR; anh Hoàng duyệt merge vào `main` một lần khi hết đợt.
 
 ### 6.2 Cài và chạy local
 Yêu cầu Node ≥ 20 (đã thử với Node 24).
@@ -478,7 +497,7 @@ Sau mỗi việc: cập nhật mục 8 (nhật ký) của file này.
 ### 6.6 Luật bắt buộc
 - **Không đưa file khách (Excel, PDF, ảnh, số thật) vào Git.** `.gitignore` đã chặn `private/`, `*.pdf`, `*.xlsx` (trừ `tests/fixtures/synthetic/`). Không dán số thật vào test, tài liệu hay commit message. Số bịa phải gắn nhãn synthetic.
 - **Không đụng bảng `amc_*`** và không viết migration nhắc đến chúng. Không thay đổi schema `drill` ngoài 3 bảng xác thực.
-- **Mở PR, không push vào `main`.** Không merge PR của chính bạn; chờ anh Hoàng duyệt.
+- **Mở PR vào `release/<milestone>`, không push vào `main`.** Không tự merge vào `main`; chờ anh Hoàng duyệt một lần khi hết đợt.
 - Không áp migration lên production, không xóa dữ liệu production, không bật email thật (`EMAIL_DRY_RUN` giữ `true`).
 - Không commit secret; `.env*` chỉ có `.env.example` (tên biến). Không service key ở client.
 - Không bịa công thức hoặc ngưỡng: nếu thiếu, ghi vào mục câu hỏi và để cấu hình được.
@@ -566,3 +585,4 @@ Sau mỗi việc: cập nhật mục 8 (nhật ký) của file này.
 | 28/11 (M3 incl dashboard — QA) | Ẩn điểm không có số liệu mặc định + filter loại đo; thêm `/inclinometer` (profile A/B theo độ sâu, so sánh kỳ, cực trị khi có scale). Gate + golden + E2E **48/48**. Không deploy. |
 | 28/11 (M4 — HOLD) | Chuyển M4 sang làm sau: chờ khách cung cấp hãng/model, giao thức, xác thực, payload mẫu, tần suất. Không bịa thiết bị/giao thức, không code M4 lúc này. |
 | 27/11 (lead duyệt) | Anh Hoàng duyệt merge stack M1 (T1–T9 + QA) vào `main` bằng merge commit. **Chưa deploy**: chưa áp migration production, chưa deploy Vercel; DIRECT_URL / VERCEL_TOKEN chưa được set trong shell. |
+| 29/11 | Anh Hoàng duyệt quy trình theo đợt (tiết kiệm token): gộp 2–3 phase thành một đợt; Thọ mở PR vào `release/<milestone>` (không vào `main`); Nga test local từng PR, hết đợt regression trên Vercel preview (tự build, không cần Sa); xanh hết thì lead trình duyệt **một lần** merge vào `main`, rồi Sa mới deploy production + migration + smoke test. Sa chỉ tham gia khi đụng env, migration hoặc lúc release. Báo cáo ngắn (kết quả + lỗi); báo anh Hoàng khi xong đợt hoặc khi bị chặn, không báo mỗi giờ. Ghi vào mục 5 và `AGENTS.md`. |
