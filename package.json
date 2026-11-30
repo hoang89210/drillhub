@@ -13,7 +13,6 @@
     "test:e2e-local": "node scripts/qa-e2e-local.mjs"
   },
   "dependencies": {
-    "@rolldown/binding-win32-x64-msvc": "^1.3.4",
     "echarts": "^6.1.0",
     "exceljs": "^4.4.0",
     "maplibre-gl": "^6.19.0",

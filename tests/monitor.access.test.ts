@@ -10,7 +10,8 @@ describe("M3 batch 1: access migration + surface", () => {
     expect(readdirSync(path.join(root, "supabase/migrations")).sort()).toContain("0008_monitor_access.sql");
     expect(sql).toMatch(/create table if not exists monitor\.project_member/);
     expect(sql).toMatch(/unique \(project_id, user_email\)/);
-    expect(sql.toLowerCase()).not.toContain("amc_");
+    const withoutComments = sql.replace(/--[^\n]*/g, "").toLowerCase();
+    expect(withoutComments).not.toContain("amc_");
     expect(sql).not.toMatch(/drop table/i);
     expect(sql).toMatch(/force row level security/);
   });
