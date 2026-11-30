@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   serverExternalPackages: ["exceljs", "pg"],
   poweredByHeader: false,
+  // Dev-only: allow Cloudflare quick tunnels to load Next dev assets/HMR.
+  allowedDevOrigins: ["*.trycloudflare.com"],
   turbopack: {
     rules: {
       "*.css": {
