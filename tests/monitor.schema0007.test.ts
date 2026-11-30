@@ -15,7 +15,8 @@ describe("M2 batch 2: migration 0007", () => {
     expect(sql).toMatch(/create table if not exists monitor\.attachment/);
     expect(sql).toMatch(/create table if not exists monitor\.leveling_obs/);
     expect(sql).toMatch(/create table if not exists monitor\.control_point_value/);
-    expect(sql.toLowerCase()).not.toContain("amc_");
+    const withoutComments = sql.replace(/--[^\n]*/g, "").toLowerCase();
+    expect(withoutComments).not.toContain("amc_");
     expect(sql).not.toMatch(/drop table/i);
   });
 

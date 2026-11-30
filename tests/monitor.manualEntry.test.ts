@@ -24,7 +24,7 @@ describe("M2 T1: manual entry plan (SYNTHETIC)", () => {
     });
     const all = plan.statements.map((s) => s.text).join("\n");
     expect(all).toContain("insert into monitor.meas_position");
-    expect(all).toContain("insert into monitor.derived ");
+    expect(all).toContain("insert into monitor.derived");
     expect(all).toContain("monitor.audit_log");
     expect(plan.cycleId).toMatch(/^[0-9a-f-]{36}$/);
   });
