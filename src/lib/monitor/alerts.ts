@@ -1,9 +1,9 @@
 import "server-only";
 import type { QueryResultRow } from "pg";
-import { randomUUID } from "node:crypto";
 import { getPool } from "@/lib/data";
 import type { DerivedRow } from "./calc";
 import { evaluateAlerts, type Threshold } from "./thresholds";
+import { chunk } from "./batchSql";
 
 interface ThresholdRow extends QueryResultRow {
   id: string; type_code: string | null; instrument_id: string | null; quantity: string; unit: string;
@@ -35,6 +35,7 @@ export async function evaluateProjectAlerts(projectId: string, actor: string): P
         `select * from monitor.threshold_set where project_id=$1`, [projectId],
       ),
       client.query<DerivedAlertRow>(
+        // Server-only. A full workbook is ~29k derived rows. Do not send this result to the browser.
         `select d.instrument_id,d.cycle_id,d.quantity,d.value,d.unit
          from monitor.derived d join monitor.survey_cycle c on c.id=d.cycle_id
          where c.project_id=$1 and d.value is not null`, [projectId],
@@ -73,26 +74,40 @@ export async function evaluateProjectAlerts(projectId: string, actor: string): P
       ...(Object.keys(surveyedAtByCycle).length ? { surveyedAtByCycle } : {}),
     });
     let dryRun = 0;
-    for (const a of alerts) {
-      const alertId = randomUUID();
-      // "DO UPDATE" (no-op) guarantees RETURNING gives a real id even for repeat imports.
-      const saved = await client.query<{ id: string }>(
-        `insert into monitor.alert_event
-          (id,project_id,instrument_id,cycle_id,threshold_set_id,level,quantity,value,threshold_value,unit,message,dedupe_key,status,action,opened_at,created_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'open',$13,now(),$14)
-         on conflict (project_id,dedupe_key) where status <> 'resolved'
-         do update set status = monitor.alert_event.status
-         returning id`,
-        [alertId, projectId, a.instrumentId, a.cycleId, a.thresholdId, a.level, a.quantity,
-          a.value, a.thresholdValue, a.unit, a.message, a.dedupeKey, a.action, actor],
+    for (const part of chunk(alerts, 1000)) {
+      const saved = await client.query(
+        `with upserted as (
+           insert into monitor.alert_event
+             (id,project_id,instrument_id,cycle_id,threshold_set_id,level,quantity,value,threshold_value,unit,message,dedupe_key,status,action,opened_at,created_by)
+           select gen_random_uuid(), $1, r.instrument_id, r.cycle_id, r.threshold_id, r.level, r.quantity,
+                  r.value, r.threshold_value, r.unit, r.message, r.dedupe_key, 'open', r.action, now(), $2
+             from unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int[], $7::text[], $8::numeric[], $9::numeric[], $10::text[], $11::text[], $12::text[], $13::text[])
+               as r(instrument_id, cycle_id, threshold_id, level, quantity, value, threshold_value, unit, message, dedupe_key, action)
+           on conflict (project_id, dedupe_key) where status <> 'resolved'
+           do update set status = monitor.alert_event.status
+           returning id, level, quantity, action
+         )
+         insert into monitor.notification_log (alert_id,channel,recipient,status,detail,sent_at,created_at)
+         select id, 'email', 'dry-run@local', 'dry_run',
+                json_build_object('level', level, 'quantity', quantity, 'action', action)::text,
+                null, now()
+           from upserted`,
+        [
+          projectId, actor,
+          part.map((a) => a.instrumentId),
+          part.map((a) => a.cycleId),
+          part.map((a) => a.thresholdId),
+          part.map((a) => a.level),
+          part.map((a) => a.quantity),
+          part.map((a) => a.value),
+          part.map((a) => a.thresholdValue),
+          part.map((a) => a.unit),
+          part.map((a) => a.message),
+          part.map((a) => a.dedupeKey),
+          part.map((a) => a.action),
+        ],
       );
-      const savedId = saved.rows[0]?.id ?? alertId;
-      await client.query(
-        `insert into monitor.notification_log (alert_id,channel,recipient,status,detail,sent_at,created_at)
-         values ($1,'email','dry-run@local','dry_run',$2,null,now())`,
-        [savedId, JSON.stringify({ level: a.level, quantity: a.quantity, action: a.action })],
-      );
-      dryRun += 1;
+      dryRun += saved.rowCount ?? part.length;
     }
     if (alerts.length) {
       await client.query(

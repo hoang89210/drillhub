@@ -10,7 +10,7 @@ describe("M2 batch 2: migration 0007", () => {
     expect(readdirSync(path.join(root, "supabase/migrations")).sort()).toEqual([
       "0001_drill_schema.sql", "0002_drill_grants_rls.sql", "0003_align_decisions.sql",
       "0004_qa_pr2_fixes.sql", "0006_monitor_schema.sql", "0007_monitor_field.sql",
-      "0008_monitor_access.sql",
+      "0008_monitor_access.sql", "0009_monitor_fact.sql",
     ]);
     expect(sql).toMatch(/create table if not exists monitor\.attachment/);
     expect(sql).toMatch(/create table if not exists monitor\.leveling_obs/);

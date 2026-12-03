@@ -5,6 +5,7 @@ import { jsonError, safe } from "@/lib/http";
 import { MAX_UPLOAD_BYTES } from "@/lib/ingest/fileGuard";
 import { loadWorkbook, summarizeWorkbook } from "@/lib/ingest/workbook";
 import { parseWorkbook } from "@/lib/ingest/parseWorkbook";
+import { ImportPlanError } from "@/lib/monitor/importPlan";
 import { importWorkbook } from "@/lib/monitor/server";
 import { evaluateProjectAlerts } from "@/lib/monitor/alerts";
 import { dataSource } from "@/lib/data";
@@ -29,12 +30,18 @@ export const POST = safe(async (req: Request) => {
   if (!loaded.ok) return jsonError(loaded.error.status, loaded.error.code, loaded.error.message);
   const parsed = parseWorkbook(loaded.workbook);
   const content = Buffer.from(bytes);
-  const summary = await importWorkbook(parsed, {
-    projectId, actor: session.sub, filename: file.name,
-    sha256: createHash("sha256").update(content).digest("hex"),
-    sizeBytes: content.byteLength, content,
-    sheets: summarizeWorkbook(loaded.workbook),
-  });
+  let summary;
+  try {
+    summary = await importWorkbook(parsed, {
+      projectId, actor: session.sub, filename: file.name,
+      sha256: createHash("sha256").update(content).digest("hex"),
+      sizeBytes: content.byteLength, content,
+      sheets: summarizeWorkbook(loaded.workbook),
+    });
+  } catch (error) {
+    if (error instanceof ImportPlanError) return jsonError(422, error.code, error.message);
+    throw error;
+  }
   const alerts = await evaluateProjectAlerts(projectId, session.sub);
   return NextResponse.json({
     ok: true, sheets: parsed.profiles.map((p) => ({ sheet: p.sheet, typeCode: p.typeCode, rows: p.rowsTotal })),

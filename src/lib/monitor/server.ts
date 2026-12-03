@@ -1,7 +1,8 @@
 import "server-only";
-import type { QueryResultRow } from "pg";
+import type { PoolClient, QueryResultRow } from "pg";
 import { getPool } from "@/lib/data";
 import { buildImportPlan, type ImportContext, type SqlStatement } from "./importPlan";
+import { chunk, lastBy } from "./batchSql";
 import { buildManualEntryPlan, type ManualEntryInput } from "./manualEntry";
 import { buildInclProfilePlan, type InclProfileInput } from "./inclProfile";
 import type { WorkbookParseResult } from "@/lib/ingest/parseWorkbook";
@@ -23,6 +24,7 @@ export async function importWorkbook(
     await client.query("begin");
     const plan = buildImportPlan(parsed, ctx);
     for (const statement of plan.statements) await client.query(statement.text, statement.values);
+    await refreshFact(client, ctx.projectId);
     await client.query("commit");
     return plan.summary;
   } catch (error) {
@@ -58,6 +60,7 @@ export async function submitManualEntry(input: ManualEntryInput): Promise<{ cycl
       siteDatumByInstrument: { ...siteDatumByInstrument, ...input.siteDatumByInstrument },
     });
     for (const s of plan.statements) await client.query(s.text, s.values);
+    await refreshFact(client, input.projectId);
     await client.query("commit");
     return { cycleId: plan.cycleId, statements: plan.statements.length };
   } catch (error) {
@@ -77,6 +80,7 @@ export async function submitInclProfile(input: InclProfileInput): Promise<{
     await client.query("begin");
     const plan = buildInclProfilePlan(input);
     for (const s of plan.statements) await client.query(s.text, s.values);
+    await refreshFact(client, input.projectId);
     await client.query("commit");
     return { cycleId: plan.cycleId, statements: plan.statements.length, derivedRows: plan.derivedRows };
   } catch (error) {
@@ -219,6 +223,7 @@ export async function recalculateProject(projectId: string, actor: string): Prom
     })), actor);
 
     for (const s of statements) await client.query(s.text, s.values);
+    await refreshFact(client, projectId);
     await client.query(
       `insert into monitor.audit_log (actor,action,table_name,row_key,before,after,at)
        values ($1,'recalculate','derived', $2, null, $3, now())`,
@@ -235,20 +240,45 @@ export async function recalculateProject(projectId: string, actor: string): Prom
   }
 }
 
+/** Rebuild the narrow fact table. Skip only when migration 0009 is not applied yet. */
+async function refreshFact(client: PoolClient, projectId: string): Promise<void> {
+  try {
+    await client.query("select monitor.refresh_fact_measurement($1)", [projectId]);
+  } catch (error) {
+    if ((error as { code?: string }).code === "42883") return;
+    throw error;
+  }
+}
+
 function addDerived(out: SqlStatement[], rows: Array<{
   instrumentId: string; cycleId: string; quantity: string; value: number; unit: string;
   baselineCycleId?: string; previousCycleId?: string; depthM?: number; direction?: string;
 }>, actor: string): void {
-  for (const d of rows) {
+  const unique = lastBy(rows, (d) =>
+    `${d.cycleId}|${d.instrumentId}|${d.quantity}|${d.depthM ?? ""}|${d.direction ?? ""}`);
+  for (const part of chunk(unique)) {
     out.push({
       text: `insert into monitor.derived
         (cycle_id,instrument_id,quantity,depth_m,direction,value,unit,baseline_cycle_id,previous_cycle_id,algo_version,computed_at,created_by)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'m1',now(),$10)
+       select r.cycle_id, r.instrument_id, r.quantity, r.depth_m, r.direction, r.value, r.unit,
+              r.baseline_cycle_id, r.previous_cycle_id, 'm1', now(), $1
+         from unnest($2::uuid[], $3::uuid[], $4::text[], $5::numeric[], $6::text[], $7::numeric[], $8::text[], $9::uuid[], $10::uuid[])
+           as r(cycle_id, instrument_id, quantity, depth_m, direction, value, unit, baseline_cycle_id, previous_cycle_id)
        on conflict (cycle_id,instrument_id,quantity,coalesce(depth_m,-1),coalesce(direction,'')) do update set
          value=excluded.value, baseline_cycle_id=excluded.baseline_cycle_id,
          previous_cycle_id=excluded.previous_cycle_id, algo_version='m1', computed_at=now()`,
-      values: [d.cycleId, d.instrumentId, d.quantity, d.depthM ?? null, d.direction ?? null,
-        d.value, d.unit, d.baselineCycleId ?? null, d.previousCycleId ?? null, actor],
+      values: [
+        actor,
+        part.map((d) => d.cycleId),
+        part.map((d) => d.instrumentId),
+        part.map((d) => d.quantity),
+        part.map((d) => d.depthM ?? null),
+        part.map((d) => d.direction ?? null),
+        part.map((d) => d.value),
+        part.map((d) => d.unit),
+        part.map((d) => d.baselineCycleId ?? null),
+        part.map((d) => d.previousCycleId ?? null),
+      ],
     });
   }
 }

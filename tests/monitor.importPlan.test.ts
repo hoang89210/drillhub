@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildImportPlan, type ImportContext } from "../src/lib/monitor/importPlan";
+import { buildImportPlan, validateImportPlan, ImportPlanError, IMPORT_STATEMENT_BUDGET, type ImportContext } from "../src/lib/monitor/importPlan";
 import { parseWorkbook } from "../src/lib/ingest/parseWorkbook";
 import { syntheticPositionWorkbook } from "./helpers/syntheticWorkbook";
 import { syntheticOtherSheets } from "./helpers/syntheticOtherSheets";
@@ -47,9 +47,20 @@ describe("T5: import plan (SYNTHETIC, no DB required)", () => {
   });
 
   it("computes Δ before writing derived rows and never writes raw client data", () => {
-    const derived = plan.statements.filter((s) => /insert into monitor\.derived\s*\(/.test(s.text));
-    expect(derived.length).toBe(plan.summary.derivedRows);
+    const derived = plan.statements.filter((s) => /insert into monitor\.derived\b/.test(s.text) && !s.text.includes("derived_cycle"));
+    expect(derived.length).toBeGreaterThan(0);
+    expect(derived.length).toBeLessThan(plan.summary.derivedRows);
+    expect(derived.every((s) => s.text.includes("unnest"))).toBe(true);
+    expect(plan.statements.length).toBeLessThanOrEqual(IMPORT_STATEMENT_BUDGET);
     expect(JSON.stringify(plan.statements)).not.toMatch(/NGUYỄN TRÃI|Coteccons|INC-01|NT-5/);
+  });
+
+  it("refuses a per-row plan before any database write", () => {
+    const bloated = {
+      statements: Array.from({ length: IMPORT_STATEMENT_BUDGET + 1 }, () => ({ text: "insert into monitor.derived values ($1)", values: [1] })),
+      summary: { rowsTotal: 0, rowsOk: 0, rowsError: 0, derivedRows: 29000, cycleRows: 0, issues: [] },
+    };
+    expect(() => validateImportPlan(bloated)).toThrow(ImportPlanError);
   });
 
   it("carries data-quality issues into the import batch summary", () => {
