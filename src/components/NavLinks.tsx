@@ -13,6 +13,7 @@ const LINKS = [
   { href: "/portal", label: "Cổng xem" },
   { href: "/access", label: "Quyền" },
   { href: "/reports", label: "Báo cáo" },
+  { href: "/reports/raw", label: "Report_raw" },
 ];
 
 export default function NavLinks() {

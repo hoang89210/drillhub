@@ -5,6 +5,7 @@ import { buildImportPlan, type ImportContext, type SqlStatement } from "./import
 import { chunk, lastBy } from "./batchSql";
 import { buildManualEntryPlan, type ManualEntryInput } from "./manualEntry";
 import { buildInclProfilePlan, type InclProfileInput } from "./inclProfile";
+import { buildInclSheetPlan, type InclSheetSave } from "./inclSheetPlan";
 import type { WorkbookParseResult } from "@/lib/ingest/parseWorkbook";
 import {
   computeCrack, computePositionDeltas, computeSettlement, computeTilt, computeWater,
@@ -63,6 +64,24 @@ export async function submitManualEntry(input: ManualEntryInput): Promise<{ cycl
     await refreshFact(client, input.projectId);
     await client.query("commit");
     return { cycleId: plan.cycleId, statements: plan.statements.length };
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** Save the editable inclinometer sheet (raw A/B plus formula columns) in one transaction. */
+export async function submitInclSheet(input: InclSheetSave): Promise<{ cycleId: string; statements: number; derivedRows: number }> {
+  const client = await getPool().connect();
+  try {
+    await client.query("begin");
+    const plan = buildInclSheetPlan(input);
+    for (const s of plan.statements) await client.query(s.text, s.values);
+    await refreshFact(client, input.projectId);
+    await client.query("commit");
+    return { cycleId: plan.cycleId, statements: plan.statements.length, derivedRows: plan.derivedRows };
   } catch (error) {
     await client.query("rollback").catch(() => undefined);
     throw error;

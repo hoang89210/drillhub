@@ -17,7 +17,7 @@ export const GET = safe(async (req: Request) => {
   const typeCode = url.searchParams.get("typeCode");
   const q = typeCode
     ? await getPool().query(
-      "select id,code,location_desc,status from monitor.instrument where project_id=$1 and type_code=$2 order by code",
+      "select id,code,location_desc,status,pipe_top_elevation_m from monitor.instrument where project_id=$1 and type_code=$2 order by code",
       [projectId, typeCode],
     )
     : await getPool().query(

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ChangeEvent } from "react";
 import { enqueueEntry, listEntries, replayEntries } from "@/lib/offline/queue";
+import InclAcfForm from "@/components/InclAcfForm";
 
 interface Project { id: string; code: string; name: string }
 interface Instrument { id: string; code: string; location_desc: string | null; status: string }
@@ -17,7 +18,7 @@ const TYPES = [
   ["strut", "Văng chống (X/Y/Z)"], ["settlement", "Lún nền đường (cao độ Z)"],
   ["crane_tilt", "Nghiêng cẩu (cặp điểm)"], ["kingpost_tilt", "Nghiêng kingpost (cặp điểm)"],
   ["piezometer", "Mực nước ngầm"], ["crack_gauge", "Vết nứt tường"],
-  ["slab_crack", "Vết nứt dầm sàn"],
+  ["slab_crack", "Vết nứt dầm sàn"], ["inclinometer", "Inclinometer"],
 ] as const;
 
 const isTilt = (t: string) => t === "crane_tilt" || t === "kingpost_tilt";
@@ -139,17 +140,20 @@ export default function ManualEntryForm({ initialProjectId }: { initialProjectId
             {TYPES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
           </select>
         </label>
-        <label className="text-xs text-muted">Chu kỳ
-          <input className="input mt-1 w-full" type="number" min={1} value={cycleNo} onChange={(e) => setCycleNo(Number(e.target.value))} />
-        </label>
-        <label className="text-xs text-muted">Ngày đo
-          <input className="input mt-1 w-full" type="date" value={surveyedAt} onChange={(e) => setSurveyedAt(e.target.value)} />
-        </label>
-        <label className="text-xs text-muted md:col-span-2">Người đo
-          <input className="input mt-1 w-full" value={surveyor} onChange={(e) => setSurveyor(e.target.value)} placeholder="Tên người đo" />
-        </label>
+        {typeCode !== "inclinometer" && <>
+          <label className="text-xs text-muted">Chu kỳ
+            <input className="input mt-1 w-full" type="number" min={1} value={cycleNo} onChange={(e) => setCycleNo(Number(e.target.value))} />
+          </label>
+          <label className="text-xs text-muted">Ngày đo
+            <input className="input mt-1 w-full" type="date" value={surveyedAt} onChange={(e) => setSurveyedAt(e.target.value)} />
+          </label>
+          <label className="text-xs text-muted md:col-span-2">Người đo
+            <input className="input mt-1 w-full" value={surveyor} onChange={(e) => setSurveyor(e.target.value)} placeholder="Tên người đo" />
+          </label>
+        </>}
       </div>
 
+      {typeCode === "inclinometer" ? <InclAcfForm projectId={projectId} /> : <>
       <div className="flex flex-wrap items-center gap-3 rounded border border-line bg-panel p-3 text-xs text-muted">
         <b className="text-sm">Nhập nhanh từ Excel</b>
         <input className="input w-72" type="file" accept=".xlsx,.xls" onChange={(e) => setExcelFile(e.target.files?.[0] ?? null)} />
@@ -219,6 +223,7 @@ export default function ManualEntryForm({ initialProjectId }: { initialProjectId
         {pending > 0 && <button className="btn" onClick={() => void replay()}>Gửi lại {pending} chu kỳ chờ</button>}
         {message && <span className="text-sm">{message}</span>}
       </div>
+      </>}
     </div>
   );
 }
