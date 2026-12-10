@@ -38,9 +38,13 @@ export function parseAcf(text: string): AcfFile {
   let hole = "";
   let surveyedAt: string | undefined;
   const readings: AcfReading[] = [];
+  let header: string[] = [];
   for (const line of text.split(/\r?\n/)) {
     const trimmed = line.trim();
-    if (!trimmed || /^depth\s*,/i.test(trimmed)) continue;
+    if (!trimmed || /^depth\s*,/i.test(trimmed)) {
+      if (/^depth\s*,/i.test(trimmed)) header = trimmed.split(",").map((p) => p.trim().toLowerCase());
+      continue;
+    }
     const holeMatch = trimmed.match(/^Site\s*\/\s*Hole\s*=\s*([^,]+)/i);
     if (holeMatch) {
       hole = holeMatch[1].trim();
@@ -52,7 +56,19 @@ export function parseAcf(text: string): AcfFile {
       continue;
     }
     if (!/^-?\d/.test(trimmed)) continue;
-    const [depth, a0, a180, b0, b180, sumA, sumB] = trimmed.split(",").map((p) => num(p));
+    const cells = trimmed.split(",").map((p) => num(p));
+    const at = (name: string, fallback: number) => {
+      const idx = header.findIndex((h) => h.replace(/\s+/g, "") === name);
+      return cells[idx >= 0 ? idx : fallback];
+    };
+    // B180 is the last reading column, never the trailing checksum.
+    const depth = at("depth", 0);
+    const a0 = at("a0", 1);
+    const a180 = at("a180", 2);
+    const b0 = at("b0", 3);
+    const b180 = at("b180", 4);
+    const sumA = cells[5];
+    const sumB = cells[6];
     if (depth === undefined || a0 === undefined || a180 === undefined || b0 === undefined || b180 === undefined) {
       warnings.push(`Bỏ qua dòng không đủ số: ${trimmed.slice(0, 80)}`);
       continue;

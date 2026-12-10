@@ -21,6 +21,12 @@ describe("inclinometer .acf sheet", () => {
     expect(parsed.readings).toHaveLength(3);
     expect(parsed.readings[2].checksumAOk).toBe(false);
     expect(parsed.warnings.some((w) => w.includes("1.5"))).toBe(true);
+    const demo = parseAcf("Depth, A0,A180, B0, B180, A Checksum B Checksum,\n0.5,13.30,-12.57,-5.54,5.97,0.73,0.43\n");
+    expect(demo.readings[0]).toMatchObject({ depthM: 0.5, a0: 13.3, a180: -12.57, b0: -5.54, b180: 5.97 });
+    const loaded = rowsFromProbe(demo.readings);
+    expect(loaded[0].depth).toBe(0.5);
+    expect(loaded[0].elevation).toBe(0.5);
+    expect(loaded[0].b180).toBe(readingToSheet(5.97));
   });
 
   it("converts probe readings with the workbook factor and keeps the first cycle at zero", () => {
@@ -29,7 +35,8 @@ describe("inclinometer .acf sheet", () => {
     const seeded = rowsFromProbe(parseAcf(acf).readings);
     const sheet = recompute(seeded, { factor: 80, baseline: [] });
     const top = sheet.rows[0];
-    expect(top.depth).toBe(-0.5);
+    expect(top.depth).toBe(0.5);
+    expect(top.elevation).toBe(0.5);
     expect(top.a0).toBe(40);
     expect(top.a180).toBe(-20);
     expect(top.incA).toBe(0);
@@ -46,7 +53,7 @@ describe("inclinometer .acf sheet", () => {
     const sheet = recompute(seeded, {
       factor: 80,
       pipeTopM: 10,
-      baseline: [{ depth: -0.5, diffA: 40, diffB: 0 }, { depth: -1, diffA: 40, diffB: 0 }],
+      baseline: [{ depth: 0.5, diffA: 40, diffB: 0 }, { depth: 1, diffA: 40, diffB: 0 }],
     });
     const shallow = sheet.rows[0];
     const deep = sheet.rows[1];
@@ -54,7 +61,7 @@ describe("inclinometer .acf sheet", () => {
     expect(deep.incA).toBe(1);
     expect(deep.cumA).toBe(1);
     expect(shallow.cumA).toBe(2);
-    expect(shallow.elevation).toBe(9.5);
+    expect(shallow.elevation).toBe(0.5);
   });
 
   it("keeps a hand-edited formula until the raw cell on that row changes", () => {
@@ -78,6 +85,8 @@ describe("inclinometer .acf sheet", () => {
     const previous = baseline;
     const rows = buildReportRaw({ view, baseline, previous, sameAsBaseline: false, factor: 80 });
     expect(rows[0].depth).toBe(-0.5);
+    expect(rows[0].incA).not.toBeNull();
+    expect(rows[1].incA).not.toBeNull();
     expect(rows[0].a0).toBe(80);
     expect(rows[1].incA).toBe(0.75);
     expect(rows[0].cumA).toBe(1.5);

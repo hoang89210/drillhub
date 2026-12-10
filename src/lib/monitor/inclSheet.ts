@@ -41,9 +41,9 @@ export function readingToSheet(raw: number, factor = DEFAULT_PROBE_FACTOR): numb
   return Math.round(raw / 2 * factor);
 }
 
-/** Excel column M stores depth negative (0.5 → -0.5). */
+/** First .acf column is depth, already stepping by 0.5. Do not flip the sign. */
 export function sheetDepth(acfDepth: number): number {
-  return -Math.abs(acfDepth);
+  return acfDepth;
 }
 
 export function emptyRow(depth: number): InclSheetRow {
@@ -57,13 +57,17 @@ export function rowsFromProbe(
   readings: Array<{ depthM: number; a0: number; a180: number; b0: number; b180: number }>,
   factor = DEFAULT_PROBE_FACTOR,
 ): InclSheetRow[] {
-  return readings.map((r) => ({
-    ...emptyRow(sheetDepth(r.depthM)),
-    a0: readingToSheet(r.a0, factor),
-    a180: readingToSheet(r.a180, factor),
-    b0: readingToSheet(r.b0, factor),
-    b180: readingToSheet(r.b180, factor),
-  }));
+  return readings.map((r) => {
+    const depth = sheetDepth(r.depthM);
+    return {
+      ...emptyRow(depth),
+      elevation: depth,
+      a0: readingToSheet(r.a0, factor),
+      a180: readingToSheet(r.a180, factor),
+      b0: readingToSheet(r.b0, factor),
+      b180: readingToSheet(r.b180, factor),
+    };
+  });
 }
 
 function finite(v: number | null | undefined): v is number {
@@ -82,12 +86,14 @@ export function recompute(rows: InclSheetRow[], ctx: InclSheetContext): { rows: 
   const prepared = rows.map((row) => {
     const diffA = finite(row.a0) && finite(row.a180) ? row.a0 - row.a180 : null;
     const diffB = finite(row.b0) && finite(row.b180) ? row.b0 - row.b180 : null;
-    const prev = base.get(depthKey(row.depth));
+    const prev = base.get(depthKey(row.depth))
+      ?? base.get(depthKey(Math.abs(row.depth)))
+      ?? base.get(depthKey(-Math.abs(row.depth)));
     const incA = row.locks.incA ?? (hasBaseline && diffA !== null && prev ? (diffA - prev.diffA) / factor : 0);
     const incB = row.locks.incB ?? (hasBaseline && diffB !== null && prev ? (diffB - prev.diffB) / factor : 0);
     const sumA = row.locks.sumA ?? (finite(row.a0) && finite(row.a180) ? row.a0 + row.a180 : null);
     const sumB = row.locks.sumB ?? (finite(row.b0) && finite(row.b180) ? row.b0 + row.b180 : null);
-    const elevation = row.locks.elevation ?? (ctx.pipeTopM !== undefined ? ctx.pipeTopM + row.depth : row.elevation);
+    const elevation = row.locks.elevation ?? row.depth;
     return { ...row, incA, incB, sumA, sumB, elevation };
   });
 
@@ -170,9 +176,9 @@ export function buildReportRaw(input: {
         continue;
       }
       const own = pair(row);
-      const origin = base.get(key);
-      const incA = origin && own.a !== null && origin.a !== null ? (own.a - origin.a) / input.factor : null;
-      const incB = origin && own.b !== null && origin.b !== null ? (own.b - origin.b) / input.factor : null;
+      const origin = base.get(key) ?? base.get(depthKey(Math.abs(row.depth))) ?? base.get(depthKey(-Math.abs(row.depth)));
+      const incA = own.a === null ? null : (own.a - (origin?.a ?? 0)) / input.factor;
+      const incB = own.b === null ? null : (own.b - (origin?.b ?? 0)) / input.factor;
       if (incA !== null) runA += incA;
       if (incB !== null) runB += incB;
       out.set(key, {
