@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { ReportRawRow } from "@/lib/monitor/inclSheet";
+import { useEffect, useMemo, useState } from "react";
+import BaselineArrayInput, { type BaselineDraft } from "@/components/BaselineArrayInput";
+import { buildReportRaw, DEFAULT_PROBE_FACTOR, type ReportRawReading } from "@/lib/monitor/inclSheet";
 
 interface Project { id: string; code: string; name: string }
 interface Instrument { id: string; code: string }
@@ -21,8 +22,9 @@ export default function ReportRawPanel({
   const [projectId, setProjectId] = useState(initialProjectId);
   const [instrumentId, setInstrumentId] = useState(initialInstrumentId);
   const [surveyedAt, setSurveyedAt] = useState(initialSurveyedAt || today);
-  const [baselineAt, setBaselineAt] = useState(initialSurveyedAt || today);
-  const [rows, setRows] = useState<ReportRawRow[]>([]);
+  const [view, setView] = useState<ReportRawReading[]>([]);
+  const [previous, setPrevious] = useState<ReportRawReading[] | null>(null);
+  const [baselineDraft, setBaselineDraft] = useState<BaselineDraft[]>([]);
   const [previousAt, setPreviousAt] = useState<string | null>(null);
   const [factor, setFactor] = useState<number | null>(null);
   const [message, setMessage] = useState("");
@@ -52,25 +54,30 @@ export default function ReportRawPanel({
     if (!projectId || !instrumentId) return;
     setBusy(true);
     setMessage("");
-    const q = new URLSearchParams({ projectId, instrumentId, surveyedAt, baselineAt });
+    const q = new URLSearchParams({ projectId, instrumentId, surveyedAt });
     const res = await fetch(`/api/monitor/report-raw?${q}`);
     const data = await res.json().catch(() => ({}));
     setBusy(false);
-    if (data.missingBaseline) {
-      setRows([]);
-      setPreviousAt(null);
-      setMessage("Kỳ đầu chưa có số thô đã lưu. Không tự đổi ngày.");
-      return;
-    }
     if (!res.ok) {
-      setRows([]);
-      setMessage(data.message ?? "Không dựng được Report_raw.");
+      setView([]);
+      setMessage(data.message ?? "Không tải được số thô.");
       return;
     }
-    setRows(data.rows ?? []);
+    const loaded = (data.view ?? []) as ReportRawReading[];
+    setView(loaded);
+    setPrevious(data.previous ?? null);
     setPreviousAt(data.previousAt ?? null);
     setFactor(data.factor ?? null);
+    setBaselineDraft(loaded.map((r) => ({ depth: r.depth, diffA: null, diffB: null })));
   };
+
+  const rows = useMemo(() => buildReportRaw({
+    view,
+    baseline: baselineDraft.flatMap((r) => r.diffA === null || r.diffB === null ? [] : [{ depth: r.depth, diffA: r.diffA, diffB: r.diffB }]),
+    previous,
+    sameAsBaseline: false,
+    factor: factor ?? DEFAULT_PROBE_FACTOR,
+  }), [view, baselineDraft, previous, factor]);
 
   return (
     <div className="space-y-4">
@@ -90,10 +97,8 @@ export default function ReportRawPanel({
         <label className="text-xs text-muted">Ngày đang xem
           <input className="input mt-1 w-full" type="date" value={surveyedAt} onChange={(e) => setSurveyedAt(e.target.value)} />
         </label>
-        <label className="text-xs text-muted">Kỳ đầu
-          <input className="input mt-1 w-full" type="date" value={baselineAt} onChange={(e) => setBaselineAt(e.target.value)} />
-        </label>
       </div>
+      <BaselineArrayInput rows={baselineDraft} onChange={setBaselineDraft} />
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn btn-primary" disabled={busy || !instrumentId} onClick={() => void load()}>
           {busy ? "Đang dựng…" : "Xem Report_raw"}
@@ -117,10 +122,10 @@ export default function ReportRawPanel({
           <tbody>
             {rows.map((r) => (
               <tr key={r.depth} className="border-t border-line">
-                <td className="p-2">{fmt(r.depth)}</td><td>{fmt(r.elevation)}</td>
+                <td className="p-2">{fmt(r.depth)}</td><td>{fmt(r.depth)}</td>
                 <td>{fmt(r.a0)}</td><td>{fmt(r.a180)}</td>
                 <td>{fmt(r.incA)}</td><td>{fmt(r.cumA)}</td><td>{fmt(r.prevA)}</td>
-                <td>{fmt(r.depth)}</td><td>{fmt(r.elevation)}</td>
+                <td>{fmt(r.depth)}</td><td>{fmt(r.depth)}</td>
                 <td>{fmt(r.b0)}</td><td>{fmt(r.b180)}</td>
                 <td>{fmt(r.incB)}</td><td>{fmt(r.cumB)}</td><td>{fmt(r.prevB)}</td>
               </tr>

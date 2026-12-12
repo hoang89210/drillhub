@@ -158,12 +158,13 @@ function pair(row: ReportRawReading): { a: number | null; b: number | null } {
 /** Increments and cumulative displacement versus an explicit baseline date. */
 export function buildReportRaw(input: {
   view: ReportRawReading[];
-  baseline: ReportRawReading[];
+  /** One row per depth: hướng A = A0-A180, hướng B = B0-B180 of kỳ đầu. */
+  baseline: BaselineDiff[];
   previous: ReportRawReading[] | null;
   sameAsBaseline: boolean;
   factor: number;
 }): ReportRawRow[] {
-  const base = new Map(input.baseline.map((r) => [depthKey(r.depth), pair(r)]));
+  const base = new Map(input.baseline.map((r) => [depthKey(r.depth), { a: r.diffA, b: r.diffB }]));
   const cumulate = (rows: ReportRawReading[], zero: boolean) => {
     const ordered = [...rows].sort((a, b) => Math.abs(b.depth) - Math.abs(a.depth));
     let runA = 0;
@@ -177,8 +178,8 @@ export function buildReportRaw(input: {
       }
       const own = pair(row);
       const origin = base.get(key) ?? base.get(depthKey(Math.abs(row.depth))) ?? base.get(depthKey(-Math.abs(row.depth)));
-      const incA = own.a === null ? null : (own.a - (origin?.a ?? 0)) / input.factor;
-      const incB = own.b === null ? null : (own.b - (origin?.b ?? 0)) / input.factor;
+      const incA = own.a === null || !origin ? null : (own.a - origin.a) / input.factor;
+      const incB = own.b === null || !origin ? null : (own.b - origin.b) / input.factor;
       if (incA !== null) runA += incA;
       if (incB !== null) runB += incB;
       out.set(key, {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseAcf } from "../src/lib/ingest/acf";
+import { mergeBaseline, parseBaselineSheet } from "../src/lib/monitor/baselineExcel";
 import { buildReportRaw, editFormula, editRaw, readingToSheet, recompute, rowsFromProbe } from "../src/lib/monitor/inclSheet";
+import ExcelJS from "exceljs";
 import { buildInclSheetPlan } from "../src/lib/monitor/inclSheetPlan";
 
 const acf = `Site / Hole = SYN-1,,,,,,
@@ -79,10 +81,13 @@ describe("inclinometer .acf sheet", () => {
       { depth: -1, elevation: 9, a0: 80, a180: -40, b0: 0, b180: 0 },
     ];
     const baseline = [
+      { depth: -0.5, diffA: 60, diffB: 0 },
+      { depth: -1, diffA: 60, diffB: 0 },
+    ];
+    const previous = [
       { depth: -0.5, a0: 40, a180: -20, b0: 0, b180: 0 },
       { depth: -1, a0: 40, a180: -20, b0: 0, b180: 0 },
     ];
-    const previous = baseline;
     const rows = buildReportRaw({ view, baseline, previous, sameAsBaseline: false, factor: 80 });
     expect(rows[0].depth).toBe(-0.5);
     expect(rows[0].incA).not.toBeNull();
@@ -91,10 +96,26 @@ describe("inclinometer .acf sheet", () => {
     expect(rows[1].incA).toBe(0.75);
     expect(rows[0].cumA).toBe(1.5);
     expect(rows[0].prevA).toBe(1.5);
-    const origin = buildReportRaw({ view: baseline.map((r) => ({ ...r, elevation: null })), baseline, previous: null, sameAsBaseline: true, factor: 80 });
+    const origin = buildReportRaw({
+      view: previous.map((r) => ({ ...r, elevation: null })),
+      baseline, previous: null, sameAsBaseline: true, factor: 80,
+    });
     expect(origin[0].incA).toBe(0);
     expect(origin[0].cumA).toBe(0);
     expect(origin[0].prevA).toBeNull();
+  });
+
+  it("fills kỳ đầu from an Excel depth plus A0/A180/B0/B180 sheet", () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("ky dau");
+    ws.addRow(["Depth", "A_0", "A_180", "B_0", "B_180"]);
+    ws.addRow([0.5, -616, 635, 240, -232]);
+    ws.addRow([-1, -660, 684, 347, -336]);
+    const parsed = parseBaselineSheet(ws);
+    expect(parsed[0]).toEqual({ depth: 0.5, diffA: -616 - 635, diffB: 240 - -232 });
+    const merged = mergeBaseline([{ depth: 0.5, diffA: null, diffB: null }, { depth: 1, diffA: null, diffB: null }], parsed);
+    expect(merged[0].diffA).toBe(-1251);
+    expect(merged[1].diffB).toBe(347 - -336);
   });
 
   it("saves the sheet in a handful of statements, not one insert per cell", () => {

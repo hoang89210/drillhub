@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import BaselineArrayInput, { type BaselineDraft } from "@/components/BaselineArrayInput";
 import { parseAcf } from "@/lib/ingest/acf";
+import { mergeBaseline } from "@/lib/monitor/baselineExcel";
 import {
   DEFAULT_PROBE_FACTOR, editFormula, editRaw, recompute, rowsFromProbe,
   type FormulaKey, type InclSheetRow, type RawKey,
@@ -10,9 +12,6 @@ import {
 interface Instrument { id: string; code: string; location_desc: string | null; pipe_top_elevation_m: string | null }
 interface Party { id: string; role: string; name: string }
 interface Baseline { depth: number; diffA: number; diffB: number }
-
-const RAW: RawKey[] = ["depth", "a0", "a180", "b0", "b180"];
-const FORMULA: Array<Exclude<FormulaKey, "avgA" | "avgB">> = ["elevation", "incA", "cumA", "incB", "cumB", "sumA", "sumB"];
 
 function matchHole(hole: string, instruments: Instrument[]): string {
   const norm = (s: string) => s.toLowerCase().replace(/[:_\s]/g, "-");
@@ -46,6 +45,7 @@ export default function InclAcfForm({ projectId }: { projectId: string }) {
   const [rows, setRows] = useState<InclSheetRow[]>([]);
   const [avgLocks, setAvgLocks] = useState<Partial<Record<"avgA" | "avgB", number>>>({});
   const [baseline, setBaseline] = useState<Baseline[]>([]);
+  const [baselineDraft, setBaselineDraft] = useState<BaselineDraft[]>([]);
   const [message, setMessage] = useState("");
   const [savedHref, setSavedHref] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,7 +78,6 @@ export default function InclAcfForm({ projectId }: { projectId: string }) {
       .then((r) => r.json())
       .then((d) => {
         if (!d.ok) return;
-        setBaseline(d.baseline ?? []);
         if (typeof d.cycleNo === "number") setCycleNo(d.cycleNo);
       })
       .catch(() => setBaseline([]));
@@ -86,6 +85,24 @@ export default function InclAcfForm({ projectId }: { projectId: string }) {
 
   const sheet = useMemo(() => recompute(rows, ctx), [rows, ctx]);
   const shown = sheet.rows;
+
+  const onBaselineFile = async (file: File | null) => {
+    if (!file) return;
+    setMessage("");
+    const fd = new FormData();
+    fd.set("file", file);
+    const res = await fetch("/api/monitor/incl-baseline", { method: "POST", body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setMessage(data.message ?? "Không đọc được Excel kỳ đầu.");
+      return;
+    }
+    const incoming = (data.rows ?? []) as BaselineDraft[];
+    const draft = mergeBaseline(baselineDraft, incoming);
+    setBaselineDraft(draft);
+    setBaseline(draft.flatMap((r) => r.diffA === null || r.diffB === null ? [] : [{ depth: r.depth, diffA: r.diffA, diffB: r.diffB }]));
+    setMessage(`Đã đổ ${incoming.length} độ sâu vào Kỳ đầu.`);
+  };
 
   const onFile = async (file: File | null) => {
     if (!file) return;
@@ -100,6 +117,8 @@ export default function InclAcfForm({ projectId }: { projectId: string }) {
     setTouched(false);
     setAvgLocks({});
     setRows(rowsFromProbe(parsed.readings, factor));
+    setBaseline([]);
+    setBaselineDraft(parsed.readings.map((r) => ({ depth: r.depthM, diffA: null, diffB: null })));
   };
 
   const changeRaw = (index: number, key: RawKey, value: number | null) => {
@@ -161,6 +180,9 @@ export default function InclAcfForm({ projectId }: { projectId: string }) {
             {instruments.map((i) => <option key={i.id} value={i.id}>{i.code}</option>)}
           </select>
         </label>
+        <label className="text-xs text-muted md:col-span-2">Kỳ đầu (Excel)
+          <input className="input mt-1 w-full" type="file" accept=".xlsx" onChange={(e) => void onBaselineFile(e.target.files?.[0] ?? null)} />
+        </label>
         <label className="text-xs text-muted md:col-span-2">File .acf
           <input className="input mt-1 w-full" type="file" accept=".acf,text/plain" onChange={(e) => void onFile(e.target.files?.[0] ?? null)} />
         </label>
@@ -172,6 +194,7 @@ export default function InclAcfForm({ projectId }: { projectId: string }) {
         </ul>
       )}
 
+      <h2 className="text-lg font-semibold">Bảng số đọc</h2>
       <div className="overflow-x-auto rounded border border-line bg-panel">
         <table className="w-full text-xs">
           <thead className="text-muted">
@@ -193,8 +216,18 @@ export default function InclAcfForm({ projectId }: { projectId: string }) {
           <tbody>
             {shown.map((r, index) => (
               <tr key={`${r.depth}-${index}`} className="border-t border-line">
-                {RAW.map((key) => <td key={key} className="p-1">{cell(r[key], (n) => changeRaw(index, key, n))}</td>)}
-                {FORMULA.map((key) => <td key={key} className="p-1">{cell(r[key], (n) => changeFormula(index, key, n))}</td>)}
+                <td className="p-1">{cell(r.depth, (n) => changeRaw(index, "depth", n))}</td>
+                <td className="p-1">{cell(r.depth, (n) => changeRaw(index, "depth", n))}</td>
+                <td className="p-1">{cell(r.a0, (n) => changeRaw(index, "a0", n))}</td>
+                <td className="p-1">{cell(r.a180, (n) => changeRaw(index, "a180", n))}</td>
+                <td className="p-1">{cell(r.b0, (n) => changeRaw(index, "b0", n))}</td>
+                <td className="p-1">{cell(r.b180, (n) => changeRaw(index, "b180", n))}</td>
+                <td className="p-1">{cell(r.incA, (n) => changeFormula(index, "incA", n))}</td>
+                <td className="p-1">{cell(r.cumA, (n) => changeFormula(index, "cumA", n))}</td>
+                <td className="p-1">{cell(r.incB, (n) => changeFormula(index, "incB", n))}</td>
+                <td className="p-1">{cell(r.cumB, (n) => changeFormula(index, "cumB", n))}</td>
+                <td className="p-1">{cell(r.sumA, (n) => changeFormula(index, "sumA", n))}</td>
+                <td className="p-1">{cell(r.sumB, (n) => changeFormula(index, "sumB", n))}</td>
                 <td className="p-1">{cell(avgLocks.avgA ?? sheet.avgA, (n) => setAvgLocks((prev) => ({ ...prev, ...(n === null ? { avgA: undefined } : { avgA: n }) })))}</td>
                 <td className="p-1">{cell(avgLocks.avgB ?? sheet.avgB, (n) => setAvgLocks((prev) => ({ ...prev, ...(n === null ? { avgB: undefined } : { avgB: n }) })))}</td>
               </tr>
@@ -203,6 +236,11 @@ export default function InclAcfForm({ projectId }: { projectId: string }) {
           </tbody>
         </table>
       </div>
+
+      <BaselineArrayInput rows={baselineDraft} onChange={(draft) => {
+        setBaselineDraft(draft);
+        setBaseline(draft.flatMap((r) => r.diffA === null || r.diffB === null ? [] : [{ depth: r.depth, diffA: r.diffA, diffB: r.diffB }]));
+      }} />
 
       <div className="flex items-center gap-3">
         <button className="btn btn-primary" disabled={busy || !instrumentId || shown.length === 0} onClick={() => void save()}>

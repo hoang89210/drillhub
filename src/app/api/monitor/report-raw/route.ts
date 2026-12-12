@@ -3,7 +3,7 @@ import { requirePermission } from "@/lib/auth/server";
 import { jsonError, safe } from "@/lib/http";
 import { dataSource, getPool } from "@/lib/data";
 import { requireProjectAccess } from "@/lib/auth/projectAccess";
-import { buildReportRaw, DEFAULT_PROBE_FACTOR, type ReportRawReading } from "@/lib/monitor/inclSheet";
+import { DEFAULT_PROBE_FACTOR, type ReportRawReading } from "@/lib/monitor/inclSheet";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +18,8 @@ export const GET = safe(async (req: Request) => {
   const projectId = url.searchParams.get("projectId") ?? "";
   const instrumentId = url.searchParams.get("instrumentId") ?? "";
   const surveyedAt = url.searchParams.get("surveyedAt") ?? "";
-  const baselineAt = url.searchParams.get("baselineAt") ?? "";
-  if (!/^[0-9a-f-]{36}$/i.test(projectId) || !/^[0-9a-f-]{36}$/i.test(instrumentId) || !dateOk(surveyedAt) || !dateOk(baselineAt)) {
-    return jsonError(400, "BAD_ENTRY", "Thiếu dự án, điểm, ngày xem hoặc kỳ đầu.");
+  if (!/^[0-9a-f-]{36}$/i.test(projectId) || !/^[0-9a-f-]{36}$/i.test(instrumentId) || !dateOk(surveyedAt)) {
+    return jsonError(400, "BAD_ENTRY", "Thiếu dự án, điểm hoặc ngày xem.");
   }
   if (!(await requireProjectAccess(s, projectId))) return jsonError(403, "FORBIDDEN_PROJECT", "Không có quyền dự án này.");
   const pool = getPool();
@@ -33,7 +32,7 @@ export const GET = safe(async (req: Request) => {
     [instrumentId, projectId, surveyedAt],
   );
   const previousAt = previousQ.rows[0]?.d ? new Date(previousQ.rows[0].d).toISOString().slice(0, 10) : null;
-  const dates = [surveyedAt, baselineAt, ...(previousAt ? [previousAt] : [])];
+  const dates = [surveyedAt, ...(previousAt ? [previousAt] : [])];
   const readings = await pool.query<{
     surveyed_on: Date; depth_m: string; a_plus: string | null; a_minus: string | null;
     b_plus: string | null; b_minus: string | null; elevation: string | null;
@@ -70,15 +69,12 @@ export const GET = safe(async (req: Request) => {
   }
   const view = byDate.get(surveyedAt) ?? [];
   if (view.length === 0) return jsonError(404, "NO_READING", "Ngày đang xem chưa có số thô đã lưu.");
-  const sameAsBaseline = surveyedAt === baselineAt;
-  const baseline = byDate.get(baselineAt) ?? [];
-  if (!sameAsBaseline && baseline.length === 0) {
-    return NextResponse.json({ ok: false, missingBaseline: true, rows: [], previousAt, factor: DEFAULT_PROBE_FACTOR });
-  }
   const factor = factorQ.rows[0] ? Number(factorQ.rows[0].value) : DEFAULT_PROBE_FACTOR;
-  const rows = buildReportRaw({
-    view, baseline, previous: previousAt ? (byDate.get(previousAt) ?? []) : null,
-    sameAsBaseline, factor,
+  return NextResponse.json({
+    ok: true,
+    factor,
+    previousAt,
+    view,
+    previous: previousAt ? (byDate.get(previousAt) ?? []) : null,
   });
-  return NextResponse.json({ ok: true, missingBaseline: false, factor, previousAt, rows });
 });

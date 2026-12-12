@@ -10,7 +10,7 @@ export default async function ReportRawPage({ searchParams }: {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold">Report_raw</h1>
-        <p className="text-sm text-muted">Bảng sáng inclinometer, tính từ số thô đã lưu. Kỳ đầu là ngày chọn ở trên, không tự lấy lần đo sớm nhất.</p>
+        <p className="text-sm text-muted">Bảng sáng inclinometer. Kỳ đầu là mảng theo độ sâu: hướng A = A0−A180, hướng B = B0−B180. Không phải một số.</p>
       </div>
       <ReportRawPanel initialProjectId={projectId} initialInstrumentId={instrumentId} initialSurveyedAt={surveyedAt} />
     </div>
