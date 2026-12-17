@@ -10,6 +10,8 @@ export interface InclSheetSave {
   actor: string;
   factor: number;
   partyName?: string;
+  machineNo?: string;
+  pointCode?: string;
   avgA: number | null;
   avgB: number | null;
   rows: InclSheetRow[];
@@ -28,7 +30,11 @@ function stableId(input: InclSheetSave): string {
 export function buildInclSheetPlan(input: InclSheetSave): { cycleId: string; statements: SqlStatement[]; derivedRows: number } {
   if (input.rows.length === 0) throw new Error("Chưa có dòng nào để lưu.");
   const cycleId = stableId(input);
-  const note = input.partyName ? `Đối tác: ${input.partyName}` : null;
+  const note = [
+    input.partyName ? `Đối tác: ${input.partyName}` : "",
+    input.machineNo ? `Số máy: ${input.machineNo}` : "",
+    input.pointCode ? `Điểm: ${input.pointCode}` : "",
+  ].filter(Boolean).join(" | ") || null;
   const statements: SqlStatement[] = [stmt(
     `insert into monitor.survey_cycle (id,project_id,type_code,cycle_no,label,surveyed_at,note,created_by)
      values ($1,$2,'inclinometer',$3,$4,$5,$6,$7)

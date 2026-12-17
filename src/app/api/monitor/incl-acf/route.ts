@@ -109,6 +109,8 @@ export const POST = safe(async (req: Request) => {
   const saved = await submitInclSheet({
     projectId, instrumentId, cycleNo, surveyedAt, factor, actor: s.sub, rows,
     partyName: typeof body.partyName === "string" && body.partyName.trim() ? body.partyName.trim().slice(0, 200) : undefined,
+    machineNo: typeof body.machineNo === "string" && body.machineNo.trim() ? body.machineNo.trim().slice(0, 80) : undefined,
+    pointCode: typeof body.pointCode === "string" && body.pointCode.trim() ? body.pointCode.trim().slice(0, 80) : undefined,
     avgA: num(body.avgA), avgB: num(body.avgB),
   });
   return NextResponse.json({ ok: true, ...saved });
